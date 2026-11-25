@@ -335,91 +335,42 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_l"
                         android:baselineAligned="false"
+                        android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.FischDroid.TextInputLayout"
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:hint="@string/track_x_label">
+                            android:orientation="vertical">
 
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/et_track_x"
+                            <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:imeOptions="actionNext"
-                                android:inputType="number"
-                                android:maxLines="1" />
-                        </com.google.android.material.textfield.TextInputLayout>
+                                android:text="@string/track_region_label"
+                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                                android:textColor="?attr/colorOnSurface" />
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.FischDroid.TextInputLayout"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_m"
-                            android:layout_weight="1"
-                            android:hint="@string/track_y_label">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/et_track_y"
+                            <TextView
+                                android:id="@+id/tv_track_region"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:imeOptions="actionNext"
-                                android:inputType="number"
-                                android:maxLines="1" />
-                        </com.google.android.material.textfield.TextInputLayout>
-                    </LinearLayout>
+                                android:freezesText="true"
+                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                                android:textColor="?attr/colorPrimary"
+                                tools:text="120, 840 · 900×140" />
+                        </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_m"
-                        android:baselineAligned="false"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.FischDroid.TextInputLayout"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:hint="@string/track_w_label">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/et_track_w"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:imeOptions="actionNext"
-                                android:inputType="number"
-                                android:maxLines="1" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.FischDroid.TextInputLayout"
-                            android:layout_width="0dp"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_pick_track_region"
+                            style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/space_m"
-                            android:layout_weight="1"
-                            android:hint="@string/track_h_label">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/et_track_h"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:imeOptions="actionDone"
-                                android:inputType="number"
-                                android:maxLines="1" />
-                        </com.google.android.material.textfield.TextInputLayout>
+                            android:contentDescription="@string/pick_region_desc"
+                            android:text="@string/pick_region"
+                            app:icon="@drawable/ic_target" />
                     </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_pick_track_region"
-                        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_l"
-                        android:text="@string/pick_track_region"
-                        app:icon="@drawable/ic_photo" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

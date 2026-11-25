@@ -320,111 +320,52 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_xl"
                     android:baselineAligned="false"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_wizard_x"
-                        style="@style/Widget.FischDroid.TextInputLayout"
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:hint="@string/track_x_label">
+                        android:orientation="vertical">
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_wizard_x"
+                        <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:imeOptions="actionNext"
-                            android:inputType="number"
-                            android:maxLines="1" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                            android:text="@string/track_region_label"
+                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                            android:textColor="?attr/colorOnSurface" />
 
-                    <Space
-                        android:layout_width="@dimen/space_m"
-                        android:layout_height="1dp" />
+                        <TextView
+                            android:id="@+id/tv_wizard_region_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:freezesText="true"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                            android:textColor="?attr/colorPrimary"
+                            tools:text="Current region: 564, 842 · 764 × 31" />
+                    </LinearLayout>
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_wizard_y"
-                        style="@style/Widget.FischDroid.TextInputLayout"
-                        android:layout_width="0dp"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_wizard_pick_region"
+                        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="@string/track_y_label">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_wizard_y"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:imeOptions="actionNext"
-                            android:inputType="number"
-                            android:maxLines="1" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                        android:layout_marginStart="@dimen/space_m"
+                        android:contentDescription="@string/pick_region_desc"
+                        android:text="@string/pick_region"
+                        app:icon="@drawable/ic_target" />
                 </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_m"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_wizard_w"
-                        style="@style/Widget.FischDroid.TextInputLayout"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="@string/track_w_label">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_wizard_w"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:imeOptions="actionNext"
-                            android:inputType="number"
-                            android:maxLines="1" />
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <Space
-                        android:layout_width="@dimen/space_m"
-                        android:layout_height="1dp" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_wizard_h"
-                        style="@style/Widget.FischDroid.TextInputLayout"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="@string/track_h_label">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_wizard_h"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:imeOptions="actionDone"
-                            android:inputType="number"
-                            android:maxLines="1" />
-                    </com.google.android.material.textfield.TextInputLayout>
-                </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_wizard_pick_region"
-                    style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_xl"
-                    android:text="@string/wizard_pick_region"
-                    app:icon="@drawable/ic_photo" />
 
                 <TextView
-                    android:id="@+id/tv_wizard_region_status"
+                    android:id="@+id/tv_wizard_region_error"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_m"
-                    android:freezesText="true"
+                    android:text="@string/wizard_region_invalid"
                     android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                    android:textColor="?attr/colorPrimary"
-                    tools:text="Region picked: 564, 842 · 764 × 31" />
+                    android:textColor="?attr/colorError"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Step 4: fish line color -->

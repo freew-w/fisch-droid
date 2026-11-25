@@ -14,10 +14,6 @@
     <string name="invalid_config_value">Please enter a valid value</string>
 
     <string name="rod_control_label">Rod control</string>
-    <string name="track_x_label">X</string>
-    <string name="track_y_label">Y</string>
-    <string name="track_w_label">Width</string>
-    <string name="track_h_label">Height</string>
     <string name="position_gain_label">Position gain (kp)</string>
     <string name="velocity_gain_label">Velocity gain (kd)</string>
     <string name="switch_band_label">Switch band</string>
@@ -36,7 +32,8 @@
     <string name="section_automation_body">Accessibility gestures and screen capture</string>
     <string name="section_track_title">Track region</string>
     <string name="section_track_body">The strip that holds the fish and the catch bar</string>
-    <string name="pick_track_region">Pick region from image</string>
+    <string name="track_region_label">Track region</string>
+    <string name="track_region_value">%1$d, %2$d · %3$d×%4$d</string>
     <string name="section_blocked_title">Blocked region</string>
     <string name="section_blocked_body">Never tapped: the open-inventory triangle and its “Touch To Open” label</string>
     <string name="blocked_region_icon_desc">Blocked region</string>
@@ -76,15 +73,14 @@
     <string name="wizard_blocked_body">The triangle above the hotbar (and the “Touch To Open” text under it) opens your inventory. Its tappable area is larger than it looks, so a shake tap that lands near it opens the inventory and every cast afterwards is swallowed. Pick a region that covers the whole triangle and the text, with about 100 px of horizontal margin on both sides: Fisch Droid never taps inside it. Turn the in-game cast button off — Fisch Droid always taps the middle of the screen, so it never needs that button.</string>
     <string name="wizard_blocked_invalid">Pick the region that covers the open-inventory button</string>
     <string name="wizard_region_title">Track region</string>
-    <string name="wizard_region_body">Choose the strip near the bottom of the game that holds the fish and the catch bar. Type the pixel values or pick them from an image.</string>
+    <string name="wizard_region_body">Choose the strip near the bottom of the game that holds the fish and the catch bar. Pick it from a screenshot.</string>
     <string name="wizard_region_status">Current region: %1$d, %2$d · %3$d × %4$d</string>
     <string name="wizard_region_picked">Region picked: %1$d, %2$d · %3$d × %4$d</string>
-    <string name="wizard_region_invalid">Use 0 or more for X and Y, and more than 0 for width and height</string>
+    <string name="wizard_region_invalid">Pick the track region from an image first</string>
     <string name="wizard_color_title">Fish line color</string>
     <string name="wizard_color_body">Sample the exact color of the fish marker. A precise color keeps other bright pixels from being mistaken for the fish.</string>
     <string name="wizard_color_status">Current color: %1$s</string>
     <string name="wizard_color_picked">Color picked: %1$s</string>
-    <string name="wizard_pick_region">Pick region from image</string>
     <string name="wizard_pick_color">Sample color from image</string>
 
     <!-- Full-screen setup widget -->

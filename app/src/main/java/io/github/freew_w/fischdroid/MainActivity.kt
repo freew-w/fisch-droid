@@ -172,34 +172,6 @@ class MainActivity : AppCompatActivity() {
             set = { Config.rodControl = it },
         )
         bindConfigField(
-            findViewById(R.id.et_track_x),
-            get = { Config.trackX },
-            parse = String::toIntOrNull,
-            check = { it >= 0 },
-            set = { Config.trackX = it },
-        )
-        bindConfigField(
-            findViewById(R.id.et_track_y),
-            get = { Config.trackY },
-            parse = String::toIntOrNull,
-            check = { it >= 0 },
-            set = { Config.trackY = it },
-        )
-        bindConfigField(
-            findViewById(R.id.et_track_w),
-            get = { Config.trackW },
-            parse = String::toIntOrNull,
-            check = { it > 0 },
-            set = { Config.trackW = it },
-        )
-        bindConfigField(
-            findViewById(R.id.et_track_h),
-            get = { Config.trackH },
-            parse = String::toIntOrNull,
-            check = { it > 0 },
-            set = { Config.trackH = it },
-        )
-        bindConfigField(
             findViewById(R.id.et_position_gain),
             get = { Config.positionGain },
             parse = String::toFloatOrNull,
@@ -306,6 +278,15 @@ class MainActivity : AppCompatActivity() {
             Config.blockedY,
             Config.blockedW,
             Config.blockedH,
+        )
+
+        // The track region is picked with the setup widget, so it is shown, never typed.
+        findViewById<TextView>(R.id.tv_track_region).text = getString(
+            R.string.track_region_value,
+            Config.trackX,
+            Config.trackY,
+            Config.trackW,
+            Config.trackH,
         )
 
         // The minigame fields

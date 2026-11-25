@@ -3,7 +3,6 @@ package io.github.freew_w.fischdroid.setup
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
-import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,7 +13,6 @@ import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
@@ -47,22 +45,15 @@ class SetupWizardActivity : AppCompatActivity() {
     private lateinit var blockedStatus: TextView
     private lateinit var blockedError: TextView
     private lateinit var regionStatus: TextView
+    private lateinit var regionError: TextView
     private lateinit var colorStatus: TextView
     private lateinit var colorSwatch: View
     private lateinit var colorHex: TextView
 
-    private lateinit var tilX: TextInputLayout
-    private lateinit var tilY: TextInputLayout
-    private lateinit var tilW: TextInputLayout
-    private lateinit var tilH: TextInputLayout
-    private lateinit var etX: EditText
-    private lateinit var etY: EditText
-    private lateinit var etW: EditText
-    private lateinit var etH: EditText
-
     private var step = STEP_WELCOME
     private var selectedColor = 0
     private var blockedRegion = PixelRegion(0, 0, 0, 0)
+    private var trackRegion = PixelRegion(0, 0, 0, 0)
 
     private val pickBlockedRegion = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -82,18 +73,12 @@ class SetupWizardActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         val values = SetupActivity.results(result.data) ?: return@registerForActivityResult
-        val region =
-            values.getIntArray(SetupActivity.FIELD_ID_REGION) ?: return@registerForActivityResult
+        val region = values.getIntArray(SetupActivity.FIELD_ID_REGION)
+            ?: return@registerForActivityResult
         if (region.size != 4) return@registerForActivityResult
 
-        etX.setText(formatPixel(region[0]))
-        etY.setText(formatPixel(region[1]))
-        etW.setText(formatPixel(region[2]))
-        etH.setText(formatPixel(region[3]))
-        clearRegionErrors()
-        regionStatus.text = getString(
-            R.string.wizard_region_picked, region[0], region[1], region[2], region[3]
-        )
+        trackRegion = PixelRegion(region[0], region[1], region[2], region[3])
+        updateTrackUi(picked = true)
     }
 
     private val pickColor = registerForActivityResult(
@@ -130,18 +115,10 @@ class SetupWizardActivity : AppCompatActivity() {
         blockedStatus = findViewById(R.id.tv_wizard_blocked_status)
         blockedError = findViewById(R.id.tv_wizard_blocked_error)
         regionStatus = findViewById(R.id.tv_wizard_region_status)
+        regionError = findViewById(R.id.tv_wizard_region_error)
         colorStatus = findViewById(R.id.tv_wizard_color_status)
         colorSwatch = findViewById(R.id.wizard_color_swatch)
         colorHex = findViewById(R.id.tv_wizard_color_hex)
-
-        tilX = findViewById(R.id.til_wizard_x)
-        tilY = findViewById(R.id.til_wizard_y)
-        tilW = findViewById(R.id.til_wizard_w)
-        tilH = findViewById(R.id.til_wizard_h)
-        etX = findViewById(R.id.et_wizard_x)
-        etY = findViewById(R.id.et_wizard_y)
-        etW = findViewById(R.id.et_wizard_w)
-        etH = findViewById(R.id.et_wizard_h)
 
         progress.max = STEP_COUNT
         selectedColor = savedInstanceState?.getInt(KEY_COLOR, Config.fishColor) ?: Config.fishColor
@@ -154,17 +131,13 @@ class SetupWizardActivity : AppCompatActivity() {
         )
         updateBlockedUi()
 
-        etX.setText(formatPixel(Config.trackX))
-        etY.setText(formatPixel(Config.trackY))
-        etW.setText(formatPixel(Config.trackW))
-        etH.setText(formatPixel(Config.trackH))
-        regionStatus.text = getString(
-            R.string.wizard_region_status,
+        trackRegion = PixelRegion(
             Config.trackX,
             Config.trackY,
             Config.trackW,
             Config.trackH,
         )
+        updateTrackUi(picked = false)
         updateColorUi(picked = false)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.wizard_toolbar)
@@ -177,7 +150,7 @@ class SetupWizardActivity : AppCompatActivity() {
             when (step) {
                 STEP_WELCOME -> showStep(STEP_BLOCKED)
                 STEP_BLOCKED -> if (validateBlocked()) showStep(STEP_REGION)
-                STEP_REGION -> if (validateRegion() != null) showStep(STEP_COLOR)
+                STEP_REGION -> if (validateTrackRegion()) showStep(STEP_COLOR)
                 else -> finishWizard()
             }
         }
@@ -202,7 +175,7 @@ class SetupWizardActivity : AppCompatActivity() {
                     SetupField.region(
                         SetupActivity.FIELD_ID_REGION,
                         getString(R.string.setup_field_region),
-                        readRegionOrNull(),
+                        trackRegion.takeIf { !it.isEmpty },
                     ),
                 )
             )
@@ -269,48 +242,40 @@ class SetupWizardActivity : AppCompatActivity() {
         return valid
     }
 
-    private fun readRegionOrNull(): PixelRegion? {
-        val x = etX.text?.toString()?.trim()?.toIntOrNull()
-        val y = etY.text?.toString()?.trim()?.toIntOrNull()
-        val w = etW.text?.toString()?.trim()?.toIntOrNull()
-        val h = etH.text?.toString()?.trim()?.toIntOrNull()
-        if (x == null || y == null || w == null || h == null) return null
-        if (x < 0 || y < 0 || w <= 0 || h <= 0) return null
-        return PixelRegion(x, y, w, h)
+    private fun updateTrackUi(picked: Boolean) {
+        regionStatus.text = if (picked) {
+            getString(
+                R.string.wizard_region_picked,
+                trackRegion.x,
+                trackRegion.y,
+                trackRegion.width,
+                trackRegion.height,
+            )
+        } else {
+            getString(
+                R.string.wizard_region_status,
+                trackRegion.x,
+                trackRegion.y,
+                trackRegion.width,
+                trackRegion.height,
+            )
+        }
+        if (!trackRegion.isEmpty) regionError.isVisible = false
     }
 
-    private fun validateRegion(): PixelRegion? {
-        val message = getString(R.string.wizard_region_invalid)
-        val x = etX.text?.toString()?.trim()?.toIntOrNull()
-        val y = etY.text?.toString()?.trim()?.toIntOrNull()
-        val w = etW.text?.toString()?.trim()?.toIntOrNull()
-        val h = etH.text?.toString()?.trim()?.toIntOrNull()
-
-        tilX.error = if (x == null || x < 0) message else null
-        tilY.error = if (y == null || y < 0) message else null
-        tilW.error = if (w == null || w <= 0) message else null
-        tilH.error = if (h == null || h <= 0) message else null
-
-        if (x == null || y == null || w == null || h == null) return null
-        if (x < 0 || y < 0 || w <= 0 || h <= 0) return null
-        return PixelRegion(x, y, w, h)
+    /** The track region is picked with the setup widget, so it is valid once a region is stored. */
+    private fun validateTrackRegion(): Boolean {
+        val valid = !trackRegion.isEmpty
+        regionError.isVisible = !valid
+        return valid
     }
-
-    private fun clearRegionErrors() {
-        tilX.error = null
-        tilY.error = null
-        tilW.error = null
-        tilH.error = null
-    }
-
-    private fun formatPixel(value: Int): String = String.format(java.util.Locale.US, "%d", value)
 
     private fun finishWizard() {
         if (!validateBlocked()) {
             showStep(STEP_BLOCKED)
             return
         }
-        val region = validateRegion() ?: run {
+        if (!validateTrackRegion()) {
             showStep(STEP_REGION)
             return
         }
@@ -319,10 +284,10 @@ class SetupWizardActivity : AppCompatActivity() {
         Config.blockedY = blockedRegion.y
         Config.blockedW = blockedRegion.width
         Config.blockedH = blockedRegion.height
-        Config.trackX = region.x
-        Config.trackY = region.y
-        Config.trackW = region.width
-        Config.trackH = region.height
+        Config.trackX = trackRegion.x
+        Config.trackY = trackRegion.y
+        Config.trackW = trackRegion.width
+        Config.trackH = trackRegion.height
         Config.fishColor = selectedColor
 
         setResult(RESULT_OK)
