@@ -17,6 +17,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.config.PixelRegion
 
 /**
  * First-run, four-step setup. Writes the values to [Config] and marks setup complete so the
@@ -26,7 +27,7 @@ class SetupWizardActivity : AppCompatActivity() {
 
     companion object {
         private const val STEP_WELCOME = 0
-        private const val STEP_HOTBAR = 1
+        private const val STEP_BLOCKED = 1
         private const val STEP_REGION = 2
         private const val STEP_COLOR = 3
         private const val STEP_COUNT = 4
@@ -38,14 +39,13 @@ class SetupWizardActivity : AppCompatActivity() {
     private lateinit var progress: LinearProgressIndicator
     private lateinit var stepLabel: TextView
     private lateinit var stepWelcome: View
-    private lateinit var stepHotbar: View
+    private lateinit var stepBlocked: View
     private lateinit var stepRegion: View
     private lateinit var stepColor: View
     private lateinit var backButton: MaterialButton
     private lateinit var nextButton: MaterialButton
-    private lateinit var rodStatus: TextView
-    private lateinit var bestiaryStatus: TextView
-    private lateinit var hotbarError: TextView
+    private lateinit var blockedStatus: TextView
+    private lateinit var blockedError: TextView
     private lateinit var regionStatus: TextView
     private lateinit var colorStatus: TextView
     private lateinit var colorSwatch: View
@@ -62,22 +62,19 @@ class SetupWizardActivity : AppCompatActivity() {
 
     private var step = STEP_WELCOME
     private var selectedColor = 0
-    private var rodSlot = PixelPoint(0, 0)
-    private var bestiarySlot = PixelPoint(0, 0)
+    private var blockedRegion = PixelRegion(0, 0, 0, 0)
 
-    private val pickSlot = registerForActivityResult(
+    private val pickBlockedRegion = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         val values = SetupActivity.results(result.data) ?: return@registerForActivityResult
+        val region = values.getIntArray(SetupActivity.FIELD_ID_BLOCKED_REGION)
+            ?: return@registerForActivityResult
+        if (region.size != 4) return@registerForActivityResult
 
-        values.getIntArray(SetupActivity.FIELD_ID_ROD_SLOT)?.takeIf { it.size == 2 }?.let { point ->
-            rodSlot = PixelPoint(point[0], point[1])
-        }
-        values.getIntArray(SetupActivity.FIELD_ID_BESTIARY_SLOT)?.takeIf { it.size == 2 }?.let { point ->
-            bestiarySlot = PixelPoint(point[0], point[1])
-        }
-        updateSlotUi()
+        blockedRegion = PixelRegion(region[0], region[1], region[2], region[3])
+        updateBlockedUi()
     }
 
     private val pickRegion = registerForActivityResult(
@@ -125,14 +122,13 @@ class SetupWizardActivity : AppCompatActivity() {
         progress = findViewById(R.id.wizard_progress)
         stepLabel = findViewById(R.id.tv_step_label)
         stepWelcome = findViewById(R.id.step_welcome)
-        stepHotbar = findViewById(R.id.step_hotbar)
+        stepBlocked = findViewById(R.id.step_blocked)
         stepRegion = findViewById(R.id.step_region)
         stepColor = findViewById(R.id.step_color)
         backButton = findViewById(R.id.btn_wizard_back)
         nextButton = findViewById(R.id.btn_wizard_next)
-        rodStatus = findViewById(R.id.tv_wizard_rod_status)
-        bestiaryStatus = findViewById(R.id.tv_wizard_bestiary_status)
-        hotbarError = findViewById(R.id.tv_wizard_hotbar_error)
+        blockedStatus = findViewById(R.id.tv_wizard_blocked_status)
+        blockedError = findViewById(R.id.tv_wizard_blocked_error)
         regionStatus = findViewById(R.id.tv_wizard_region_status)
         colorStatus = findViewById(R.id.tv_wizard_color_status)
         colorSwatch = findViewById(R.id.wizard_color_swatch)
@@ -150,9 +146,13 @@ class SetupWizardActivity : AppCompatActivity() {
         progress.max = STEP_COUNT
         selectedColor = savedInstanceState?.getInt(KEY_COLOR, Config.fishColor) ?: Config.fishColor
 
-        rodSlot = PixelPoint(Config.rodSlotX, Config.rodSlotY)
-        bestiarySlot = PixelPoint(Config.bestiarySlotX, Config.bestiarySlotY)
-        updateSlotUi()
+        blockedRegion = PixelRegion(
+            Config.blockedX,
+            Config.blockedY,
+            Config.blockedW,
+            Config.blockedH,
+        )
+        updateBlockedUi()
 
         etX.setText(formatPixel(Config.trackX))
         etY.setText(formatPixel(Config.trackY))
@@ -169,47 +169,27 @@ class SetupWizardActivity : AppCompatActivity() {
 
         val toolbar = findViewById<MaterialToolbar>(R.id.wizard_toolbar)
         toolbar.setNavigationOnClickListener { finish() }
-        toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_skip_setup) {
-                markCompleteAndClose()
-                true
-            } else {
-                false
-            }
-        }
 
         backButton.setOnClickListener {
             if (step > STEP_WELCOME) showStep(step - 1)
         }
         nextButton.setOnClickListener {
             when (step) {
-                STEP_WELCOME -> showStep(STEP_HOTBAR)
-                STEP_HOTBAR -> if (validateHotbar()) showStep(STEP_REGION)
+                STEP_WELCOME -> showStep(STEP_BLOCKED)
+                STEP_BLOCKED -> if (validateBlocked()) showStep(STEP_REGION)
                 STEP_REGION -> if (validateRegion() != null) showStep(STEP_COLOR)
                 else -> finishWizard()
             }
         }
 
-        findViewById<View>(R.id.btn_wizard_pick_rod).setOnClickListener {
-            pickSlot.launch(
+        findViewById<View>(R.id.btn_wizard_pick_blocked).setOnClickListener {
+            pickBlockedRegion.launch(
                 SetupActivity.intent(
                     this,
-                    SetupField.point(
-                        SetupActivity.FIELD_ID_ROD_SLOT,
-                        getString(R.string.setup_field_rod_slot),
-                        rodSlot,
-                    ),
-                )
-            )
-        }
-        findViewById<View>(R.id.btn_wizard_pick_bestiary).setOnClickListener {
-            pickSlot.launch(
-                SetupActivity.intent(
-                    this,
-                    SetupField.point(
-                        SetupActivity.FIELD_ID_BESTIARY_SLOT,
-                        getString(R.string.setup_field_bestiary_slot),
-                        bestiarySlot,
+                    SetupField.region(
+                        SetupActivity.FIELD_ID_BLOCKED_REGION,
+                        getString(R.string.setup_field_blocked_region),
+                        blockedRegion.takeIf { !it.isEmpty },
                     ),
                 )
             )
@@ -246,7 +226,7 @@ class SetupWizardActivity : AppCompatActivity() {
     private fun showStep(newStep: Int) {
         step = newStep.coerceIn(STEP_WELCOME, STEP_COLOR)
         stepWelcome.isVisible = step == STEP_WELCOME
-        stepHotbar.isVisible = step == STEP_HOTBAR
+        stepBlocked.isVisible = step == STEP_BLOCKED
         stepRegion.isVisible = step == STEP_REGION
         stepColor.isVisible = step == STEP_COLOR
         progress.setProgressCompat(step + 1, true)
@@ -272,34 +252,34 @@ class SetupWizardActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateSlotUi() {
-        rodStatus.text = getString(R.string.wizard_slot_value, rodSlot.x, rodSlot.y)
-        bestiaryStatus.text = getString(R.string.wizard_slot_value, bestiarySlot.x, bestiarySlot.y)
-        if (isSlotPicked(rodSlot) && isSlotPicked(bestiarySlot)) {
-            hotbarError.isVisible = false
-        }
+    private fun updateBlockedUi() {
+        blockedStatus.text = getString(
+            R.string.blocked_region_value,
+            blockedRegion.x,
+            blockedRegion.y,
+            blockedRegion.width,
+            blockedRegion.height,
+        )
+        if (!blockedRegion.isEmpty) blockedError.isVisible = false
     }
 
-    private fun validateHotbar(): Boolean {
-        val valid = isSlotPicked(rodSlot) && isSlotPicked(bestiarySlot)
-        hotbarError.isVisible = !valid
+    private fun validateBlocked(): Boolean {
+        val valid = !blockedRegion.isEmpty
+        blockedError.isVisible = !valid
         return valid
     }
 
-    /** Both slots are mandatory, so `(0, 0)` is a placeholder that must be replaced before continuing. */
-    private fun isSlotPicked(slot: PixelPoint): Boolean = slot.x != 0 || slot.y != 0
-
-    private fun readRegionOrNull(): RegionSelection? {
+    private fun readRegionOrNull(): PixelRegion? {
         val x = etX.text?.toString()?.trim()?.toIntOrNull()
         val y = etY.text?.toString()?.trim()?.toIntOrNull()
         val w = etW.text?.toString()?.trim()?.toIntOrNull()
         val h = etH.text?.toString()?.trim()?.toIntOrNull()
         if (x == null || y == null || w == null || h == null) return null
         if (x < 0 || y < 0 || w <= 0 || h <= 0) return null
-        return RegionSelection(x, y, w, h)
+        return PixelRegion(x, y, w, h)
     }
 
-    private fun validateRegion(): RegionSelection? {
+    private fun validateRegion(): PixelRegion? {
         val message = getString(R.string.wizard_region_invalid)
         val x = etX.text?.toString()?.trim()?.toIntOrNull()
         val y = etY.text?.toString()?.trim()?.toIntOrNull()
@@ -313,7 +293,7 @@ class SetupWizardActivity : AppCompatActivity() {
 
         if (x == null || y == null || w == null || h == null) return null
         if (x < 0 || y < 0 || w <= 0 || h <= 0) return null
-        return RegionSelection(x, y, w, h)
+        return PixelRegion(x, y, w, h)
     }
 
     private fun clearRegionErrors() {
@@ -326,8 +306,8 @@ class SetupWizardActivity : AppCompatActivity() {
     private fun formatPixel(value: Int): String = String.format(java.util.Locale.US, "%d", value)
 
     private fun finishWizard() {
-        if (!validateHotbar()) {
-            showStep(STEP_HOTBAR)
+        if (!validateBlocked()) {
+            showStep(STEP_BLOCKED)
             return
         }
         val region = validateRegion() ?: run {
@@ -335,23 +315,16 @@ class SetupWizardActivity : AppCompatActivity() {
             return
         }
 
-        Config.rodSlotX = rodSlot.x
-        Config.rodSlotY = rodSlot.y
-        Config.bestiarySlotX = bestiarySlot.x
-        Config.bestiarySlotY = bestiarySlot.y
+        Config.blockedX = blockedRegion.x
+        Config.blockedY = blockedRegion.y
+        Config.blockedW = blockedRegion.width
+        Config.blockedH = blockedRegion.height
         Config.trackX = region.x
         Config.trackY = region.y
         Config.trackW = region.width
         Config.trackH = region.height
         Config.fishColor = selectedColor
-        Config.setupComplete = true
 
-        setResult(RESULT_OK)
-        finish()
-    }
-
-    private fun markCompleteAndClose() {
-        Config.setupComplete = true
         setResult(RESULT_OK)
         finish()
     }

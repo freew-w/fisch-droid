@@ -14,7 +14,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:menu="@menu/wizard_menu"
         app:navigationContentDescription="@string/close"
         app:navigationIcon="@drawable/ic_close"
         app:title="@string/setup_wizard_title" />
@@ -135,7 +134,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/space_m"
                             android:layout_weight="1"
-                            android:text="@string/wizard_bullet_hotbar"
+                            android:text="@string/wizard_bullet_blocked"
                             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                             android:textColor="?attr/colorOnSurface" />
                     </LinearLayout>
@@ -217,9 +216,9 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Step 2: hotbar slots -->
+            <!-- Step 2: blocked region -->
             <LinearLayout
-                android:id="@+id/step_hotbar"
+                android:id="@+id/step_blocked"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -228,7 +227,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/wizard_hotbar_title"
+                    android:text="@string/wizard_blocked_title"
                     android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
                     android:textColor="?attr/colorOnSurface" />
 
@@ -236,7 +235,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_s"
-                    android:text="@string/wizard_hotbar_body"
+                    android:text="@string/wizard_blocked_body"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -257,79 +256,37 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/hotbar_rod_label"
+                            android:text="@string/blocked_region_label"
                             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                             android:textColor="?attr/colorOnSurface" />
 
                         <TextView
-                            android:id="@+id/tv_wizard_rod_status"
+                            android:id="@+id/tv_wizard_blocked_status"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:freezesText="true"
                             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                             android:textColor="?attr/colorPrimary"
-                            tools:text="1100, 600" />
+                            tools:text="540, 980 · 320×260" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_wizard_pick_rod"
+                        android:id="@+id/btn_wizard_pick_blocked"
                         style="@style/Widget.Material3.Button.OutlinedButton.Icon"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="@dimen/space_m"
-                        android:contentDescription="@string/pick_slot_desc"
-                        android:text="@string/pick_slot"
-                        app:icon="@drawable/ic_target" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_m"
-                    android:baselineAligned="false"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/hotbar_bestiary_label"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                            android:textColor="?attr/colorOnSurface" />
-
-                        <TextView
-                            android:id="@+id/tv_wizard_bestiary_status"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:freezesText="true"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                            android:textColor="?attr/colorPrimary"
-                            tools:text="900, 600" />
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_wizard_pick_bestiary"
-                        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_m"
-                        android:contentDescription="@string/pick_slot_desc"
-                        android:text="@string/pick_slot"
+                        android:contentDescription="@string/pick_region_desc"
+                        android:text="@string/pick_region"
                         app:icon="@drawable/ic_target" />
                 </LinearLayout>
 
                 <TextView
-                    android:id="@+id/tv_wizard_hotbar_error"
+                    android:id="@+id/tv_wizard_blocked_error"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_m"
-                    android:text="@string/wizard_slot_invalid"
+                    android:text="@string/wizard_blocked_invalid"
                     android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                     android:textColor="?attr/colorError"
                     android:visibility="gone" />

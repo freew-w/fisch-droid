@@ -13,6 +13,6 @@ import io.github.freew_w.fischdroid.detection.TrackGeometry
 data class Settings(
     val track: TrackGeometry,
     val control: ControlTuning,
-    val hotbar: HotbarSlots,
+    val blockedRegion: PixelRegion,
     val fishColor: Int,
 )

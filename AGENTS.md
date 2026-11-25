@@ -12,14 +12,14 @@ Package/application ID: `io.github.freew_w.fischdroid`. UI is classic Views/XML,
 The root package holds `FischDroidApp`, `MainActivity`, and `Orchestrator`.
 
 - `automation/` — `FishingPipeline` (per-frame state machine), `GameState`, `FrameObservation`,
-  and the ports in `Ports.kt` (`GestureSink` with its `PressStep` burst type, `DetectionHudSink`,
-  `Clock`).
+  and the ports in `Ports.kt` (`GestureSink`, `DetectionHudSink`, `Clock`).
 - `detection/` — `MinigameDetector`, `CoinsDetector`, `ShakeDetector`, their interfaces in
   `Analyzers.kt`, `DetectionSpec`, `TrackGeometry`, and the shared result types in `Detections.kt`
   (`Fish`, `Bar`, `ShakeButton`).
 - `control/` — `BarController` (PD loop) and `ControlTuning` (gains/switch band).
 - `config/` — `Config` (SharedPreferences), `Settings` (immutable per-frame snapshot composed of
-  `TrackGeometry`, `ControlTuning`, `HotbarSlots`, and the fish colour), and `HotbarSlots`.
+  `TrackGeometry`, `ControlTuning`, `PixelRegion`, and the fish colour), and `PixelRegion` (an
+  inclusive pixel rectangle used for both the track and the blocked region).
 - `services/` — `ScreenCaptureService` and `TapService` (implements `GestureSink`, owns
   `OverlayHost`).
 - `overlay/` — `OverlayHost`, `DetectionHud`, `FloatingControls`.
@@ -57,11 +57,16 @@ AndroidX, not declared in `app/build.gradle.kts`.
 
 ## Runtime wiring and gotchas
 
-- `MainActivity` opens `SetupWizardActivity` on first launch while `Config.setupComplete` is false.
+- `MainActivity` opens `SetupWizardActivity` on first launch while `isSetupComplete` is false; that
+  property is derived from the picked regions (`Config.trackRegion` and `Config.blockedRegion` are
+  both non-empty), so an install without a picked region always lands in the wizard. The wizard
+  cannot be skipped or closed-as-done: its only ways out are back (nothing stored) and the final Next
+  button, which validates the blocked region and the track before writing them. `PixelRegion.isEmpty`
+  (width or height <= 0) is the "not picked" state and `contains` is false everywhere then.
   After the wizard (or once setup is already complete) it requests `POST_NOTIFICATIONS` on Android
   13+, then MediaProjection consent on launch; accepting starts `ScreenCaptureService`. Its buttons
   open accessibility settings, start/stop capture, and launch `SetupActivity` for the track region,
-  the fish colour, and the two hotbar slots (rod and Bestiary). The cast and minigame hold
+  the blocked region, and the fish colour. The cast and minigame hold
   point is not configurable: the pipeline always uses the centre of the captured frame. Capture start is gated on accessibility: `TapService.isEnabled(context)` reads
   the system's enabled-service list (not the pipeline), `btn_toggle_capture` is disabled until it
   is true, `requestNotificationsThenCapture`/`launchScreenCapture` toast
@@ -92,26 +97,22 @@ AndroidX, not declared in `app/build.gradle.kts`.
     pipeline in `SHAKING` and taps its centre for 40 ms, at most once per 100 ms. Otherwise it is
     `SEARCHING` and presses the frame centre (`frameWidth / 2`, `frameHeight / 2`) for 500 ms at
     most once per second. A shake detection also delays the next cast, preserving the old cadence.
-  - The first cast of a cycle — after `start()` and again after every minigame — is preceded by the
-    hotbar burst: `GestureSink.pressSequence` taps the Bestiary, the Bestiary again, then the rod
-    (30 ms each) and finally the centre cast (500 ms), every step separated by `HOTBAR_TAP_GAP_MS`
-    (250 ms) — the gap before the cast is the same constant as the gap between taps. Equipping
-    and unequipping the Bestiary closes stray popups (an inventory opened by a misfired shake tap)
-    that would otherwise swallow the cast, and unlike the equipment bag its panel draws no text
-    `ShakeDetector` mistakes for the shake button. `hotbarBurstPending` is armed in `start()` and
-    `leaveMinigame()`, so the repeat casts in between stay plain centre presses. Both hotbar slots
-    are mandatory, so there is no unconfigured state to fall back from. `HOTBAR_BURST_MS` publishes
-    how long the burst owns the injector (`burstBusyUntilMs`): the cast stroke only starts ~840 ms
-    in, so a cast or shake press scheduled from the burst's trigger would land inside it and the
-    system cancels the still-running stroke, which the game sees as a short tap plus a second
-    press. Nothing else dispatches while the burst is busy. The same `injectorBusyUntilMs` window
-    gates the burst after a minigame.
+  - The blocked region is the open-inventory control: the black triangle above the hotbar centre
+    and the "Touch To Open" label under it. Its tappable area is larger than the art, so a shake
+    tap that lands near it opens the inventory, and the inventory then swallows every cast. A
+    sighting whose centre falls inside `Settings.blockedRegion` is therefore **not tapped** and is
+    **not treated as a shake detection**: it does not move `lastInteractionMs` (the control is on
+    screen permanently, so delaying would stall the macro), the state stays `SEARCHING`, and the
+    HUD draws the blocked style instead. `PixelRegion.isEmpty` means the user has not picked a
+    region yet, in which case `contains` is false everywhere; the wizard makes picking one The cast itself needs no check — the
+    frame centre is far from that corner of the screen. The macro never uses the in-game cast
+    button; users keep it off in the game settings.
   - In the minigame: `MinigameDetector` finds the fish/bar and `BarController` returns the hold
     command; the command goes through `GestureSink.setHolding` at the frame centre.
   - `IDLE` (stopped or portrait frame) releases the hold and clears the HUD. Leaving the minigame
-    resets the detector, controller, and shake scan cache, and re-arms the hotbar burst, but only
-    after `POST_MINIGAME_DELAY_MS` (1.5 s): the closing screen of a won or lost minigame swallows hotbar
-    taps, so `injectorBusyUntilMs` gates every gesture until it is gone.
+    resets the detector, controller, and shake scan cache and restarts the cast cadence from the
+    moment the game left the minigame, so the closing screen of a won or lost minigame does not
+    swallow the next cast.
   - `step(FrameObservation, Settings, nowMs)` is the public, Android-free decision seam. It is what
     `FishingPipelineTest` drives; `processFrame` only adds detection. Add a new mode by adding a
     `GameState` and a branch in `step`, not by widening detector types.
@@ -128,7 +129,8 @@ AndroidX, not declared in `app/build.gradle.kts`.
   the pipeline reads "in minigame", which is accepted.
 - `ShakeDetector` is calibration-free: it looks for five equal-height white glyphs in a roughly
   4:1 row inside a bright ring and dark disk, rejecting the jump button's arrow. It returns null
-  for portrait frames; the overlay draws a cyan ring. `find(IntArray, width, height)` remains a
+  for portrait frames; the overlay draws a cyan ring, or a dashed red ring when the sighting falls
+  inside the blocked region. `find(IntArray, width, height)` remains a
   pure-JVM entry point for tests.
 - `MinigameDetector` is stateful: the previous fish/bar positions narrow the next scan range and
   break ties between candidate bars. It samples five rows and takes medians. `reset()` is required
@@ -142,28 +144,24 @@ AndroidX, not declared in `app/build.gradle.kts`.
   alternating the endpoint by 1 px because a zero-motion continuation produces no event and is
   reported as cancelled; release sends a final 1 ms segment with `willContinue = false`. A fresh
   stroke always starts its path on the hold point because the path start is where `ACTION_DOWN`
-  lands. `setHolding`/`press`/`pressSequence` are called from the pipeline's worker thread, so
+  lands. `setHolding`/`press` are called from the pipeline's worker thread, so
   requests and all hold state are marshalled to the main thread. `press` is the finite-tap API used
-  by the pipeline for shakes and repeat casts.
-- `TapService.pressSequence` runs a burst strictly in order: it bumps `tapChainToken`, resets the
-  hold once, dispatches the first tap, and dispatches tap *n + 1* only from tap *n*'s
-  `GestureResultCallback` plus its `delayAfterMs`. A cancelled tap still advances the chain; a token
-  change (new burst, `press`, or release) aborts it. Never dispatch two taps in a burst
-  concurrently — the same in-flight continuation rule below applies.
+  by the pipeline for shakes and casts.
 - A continuation must only be dispatched after the previous segment's result callback, never while
   a segment is still in flight. `MotionEventInjector` records the touch point when the system
   processes the gesture; an earlier continuation is rejected and the system then removes the still
   queued `ACTION_DOWN`, so the game receives no touch at all. That made short holds vanish
   completely; see `holdCallback`/`gesture` in `TapService`.
 - Detection and gesture coordinates are calibrated to a specific landscape screen. Track geometry,
-  rod control, control gains, hotbar slots, and fish colour are persisted by `config/Config.kt` as
-  `track_*`, `position_gain`/`velocity_gain`/`switch_band`, `rod_slot_x`/`rod_slot_y`,
-  `bestiary_slot_x`/`bestiary_slot_y`, and `fish_color`, and edited on the main screen or in
+  rod control, control gains, the blocked region, and fish colour are persisted by `config/Config.kt`
+  as `track_*`, `position_gain`/`velocity_gain`/`switch_band`, `blocked_x`/`blocked_y`/`blocked_w`/
+  `blocked_h`, and `fish_color`, and edited on the main screen or in
   `setup/SetupActivity`. Recalibrate the `Config` defaults for
   another device; the C$ and shake detectors are calibration-free and should only need their
   constants adjusted. The HUD's Y position is derived from `Config.trackY`/`trackH` minus 150 px.
 - `OverlayHost` owns both overlays and gives them one `show()`/`hide()` lifecycle. `DetectionHud`
-  is a class implementing `DetectionHudSink`; it coalesces identical updates and posts view
+  is a class implementing `DetectionHudSink`; it coalesces identical updates (shake button plus its
+  blocked flag) and posts view
   mutations to the main thread. `FloatingControls` is a class that takes `isRunning`/`onToggle`
   callbacks, so it has no dependency on the pipeline or `Orchestrator`. Both use
   `TYPE_ACCESSIBILITY_OVERLAY`; there is no `SYSTEM_ALERT_WINDOW` permission. The start/stop bubble
@@ -187,14 +185,17 @@ AndroidX, not declared in `app/build.gradle.kts`.
 - There are currently no committed detection fixtures under `app/src/test/resources/`. Put new
   frame fixtures there if needed; repo-root `Pictures/` is gitignored and may be absent, and is
   not runtime output.
-- Current host tests: `ExampleUnitTest`, `control/BarControllerTest`, and
+- Current host tests: `ExampleUnitTest`, `control/BarControllerTest`, `config/PixelRegionTest`, and
   `automation/FishingPipelineTest`; `ExampleInstrumentedTest` is the only instrumented test.
   `FishingPipelineTest` drives `step()` with fake `FishBarAnalyzer`/`CoinsAnalyzer`/`ShakeAnalyzer`,
   fake `GestureSink`/`DetectionHudSink`, and a deterministic clock, so no `Bitmap` or device is
-  needed. It asserts the hotbar burst steps, the plain repeat casts at the frame centre, the
-  hold point, and the burst re-arm after a minigame. `BarControllerTest` exercises warm-up,
+  needed. It asserts the plain frame-centre casts and their cadence, the shake taps, that a shake
+  sighting inside the blocked region is never tapped and does not delay the cast, the
+  `PixelRegion.contains` bounds, the hold point, and the cast cadence restart when a minigame
+  ends. `BarControllerTest` exercises warm-up,
   hold/release, and reset.
 - `ShakeDetector.find(IntArray, width, height)` is pure JVM and testable without Android.
   `MinigameDetector` and `CoinsDetector` take `Bitmap`/`ColorUtils` and need a device or Robolectric
-  for full-frame tests. `RegionSelection.between` is plain Kotlin. Capture, overlay, gesture and
+  for full-frame tests. `PixelRegion.fromCorners`/`contains` are plain Kotlin (`config/PixelRegionTest`).
+  Capture, overlay, gesture and
   setup-widget behavior still need device verification.

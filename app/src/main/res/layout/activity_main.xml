@@ -172,9 +172,9 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Hotbar slots -->
+            <!-- Blocked region -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/card_hotbar"
+                android:id="@+id/card_blocked_region"
                 style="@style/Widget.FischDroid.Card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -200,7 +200,7 @@
                             android:layout_height="@dimen/icon_badge"
                             android:background="@drawable/bg_icon_circle"
                             android:backgroundTint="?attr/colorSecondaryContainer"
-                            android:contentDescription="@string/hotbar_slot_icon_desc"
+                            android:contentDescription="@string/blocked_region_icon_desc"
                             android:padding="10dp"
                             android:scaleType="fitCenter"
                             app:srcCompat="@drawable/ic_target"
@@ -216,14 +216,14 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="@string/section_hotbar_title"
+                                android:text="@string/section_blocked_title"
                                 android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                                 android:textColor="?attr/colorOnSurface" />
 
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="@string/section_hotbar_body"
+                                android:text="@string/section_blocked_body"
                                 android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -246,70 +246,28 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="@string/hotbar_rod_label"
+                                android:text="@string/blocked_region_label"
                                 android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                                 android:textColor="?attr/colorOnSurface" />
 
                             <TextView
-                                android:id="@+id/tv_hotbar_rod"
+                                android:id="@+id/tv_blocked_region"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:freezesText="true"
                                 android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                                 android:textColor="?attr/colorPrimary"
-                                tools:text="1100, 600" />
+                                tools:text="540, 980 · 320×260" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_pick_rod_slot"
+                            android:id="@+id/btn_pick_blocked_region"
                             style="@style/Widget.Material3.Button.OutlinedButton.Icon"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/space_m"
-                            android:contentDescription="@string/pick_slot_desc"
-                            android:text="@string/pick_slot"
-                            app:icon="@drawable/ic_target" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_m"
-                        android:baselineAligned="false"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/hotbar_bestiary_label"
-                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                                android:textColor="?attr/colorOnSurface" />
-
-                            <TextView
-                                android:id="@+id/tv_hotbar_bestiary"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:freezesText="true"
-                                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                                android:textColor="?attr/colorPrimary"
-                                tools:text="900, 600" />
-                        </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_pick_bestiary_slot"
-                            style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_m"
-                            android:contentDescription="@string/pick_slot_desc"
-                            android:text="@string/pick_slot"
+                            android:contentDescription="@string/pick_region_desc"
+                            android:text="@string/pick_region"
                             app:icon="@drawable/ic_target" />
                     </LinearLayout>
                 </LinearLayout>
@@ -324,7 +282,7 @@
                 android:layout_marginTop="@dimen/card_gap"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/card_hotbar">
+                app:layout_constraintTop_toBottomOf="@id/card_blocked_region">
 
                 <LinearLayout
                     android:layout_width="match_parent"

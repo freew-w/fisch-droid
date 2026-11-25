@@ -27,8 +27,6 @@ import com.google.android.material.card.MaterialCardView
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.services.ScreenCaptureService
 import io.github.freew_w.fischdroid.services.TapService
-import io.github.freew_w.fischdroid.setup.PixelPoint
-import io.github.freew_w.fischdroid.setup.RegionSelection
 import io.github.freew_w.fischdroid.setup.SetupActivity
 import io.github.freew_w.fischdroid.setup.SetupField
 import io.github.freew_w.fischdroid.setup.SetupWizardActivity
@@ -87,16 +85,15 @@ class MainActivity : AppCompatActivity() {
             Config.trackW = region[2]
             Config.trackH = region[3]
         }
+        values.getIntArray(SetupActivity.FIELD_ID_BLOCKED_REGION)?.takeIf { it.size == 4 }
+            ?.let { region ->
+                Config.blockedX = region[0]
+                Config.blockedY = region[1]
+                Config.blockedW = region[2]
+                Config.blockedH = region[3]
+            }
         if (values.containsKey(SetupActivity.FIELD_ID_FISH_COLOR)) {
             Config.fishColor = values.getInt(SetupActivity.FIELD_ID_FISH_COLOR)
-        }
-        values.getIntArray(SetupActivity.FIELD_ID_ROD_SLOT)?.takeIf { it.size == 2 }?.let { slot ->
-            Config.rodSlotX = slot[0]
-            Config.rodSlotY = slot[1]
-        }
-        values.getIntArray(SetupActivity.FIELD_ID_BESTIARY_SLOT)?.takeIf { it.size == 2 }?.let { slot ->
-            Config.bestiarySlotX = slot[0]
-            Config.bestiarySlotY = slot[1]
         }
 
         updateConfigUi()
@@ -163,22 +160,8 @@ class MainActivity : AppCompatActivity() {
             openColorPicker()
         }
 
-        findViewById<View>(R.id.btn_pick_rod_slot).setOnClickListener {
-            openSlotPicker(
-                SetupActivity.FIELD_ID_ROD_SLOT,
-                R.string.setup_field_rod_slot,
-                Config.rodSlotX,
-                Config.rodSlotY,
-            )
-        }
-
-        findViewById<View>(R.id.btn_pick_bestiary_slot).setOnClickListener {
-            openSlotPicker(
-                SetupActivity.FIELD_ID_BESTIARY_SLOT,
-                R.string.setup_field_bestiary_slot,
-                Config.bestiarySlotX,
-                Config.bestiarySlotY,
-            )
+        findViewById<View>(R.id.btn_pick_blocked_region).setOnClickListener {
+            openBlockedRegionPicker()
         }
 
         bindConfigField(
@@ -241,10 +224,18 @@ class MainActivity : AppCompatActivity() {
         updateConfigUi()
         renderStatus()
 
-        if (savedInstanceState == null && !Config.setupComplete) {
+        if (savedInstanceState == null && !isSetupComplete) {
             wizardLauncher.launch(Intent(this, SetupWizardActivity::class.java))
         }
     }
+
+    /**
+     * The wizard is the only way to fill the configuration, and every value it collects is
+     * mandatory, so completion is the picked values themselves rather than a separate flag: the
+     * wizard reopens until both regions are stored.
+     */
+    private val isSetupComplete: Boolean
+        get() = !Config.trackRegion.isEmpty && !Config.blockedRegion.isEmpty
 
     override fun onStart() {
         super.onStart()
@@ -263,19 +254,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openRegionPicker() {
-        val initial = RegionSelection(
-            x = Config.trackX,
-            y = Config.trackY,
-            width = Config.trackW,
-            height = Config.trackH,
-        )
         setupLauncher.launch(
             SetupActivity.intent(
                 this,
                 SetupField.region(
                     SetupActivity.FIELD_ID_REGION,
                     getString(R.string.setup_field_region),
-                    initial,
+                    Config.trackRegion,
+                ),
+            )
+        )
+    }
+
+    private fun openBlockedRegionPicker() {
+        setupLauncher.launch(
+            SetupActivity.intent(
+                this,
+                SetupField.region(
+                    SetupActivity.FIELD_ID_BLOCKED_REGION,
+                    getString(R.string.setup_field_blocked_region),
+                    Config.blockedRegion,
                 ),
             )
         )
@@ -294,19 +292,6 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun openSlotPicker(fieldId: String, labelRes: Int, x: Int, y: Int) {
-        setupLauncher.launch(
-            SetupActivity.intent(
-                this,
-                SetupField.point(
-                    fieldId,
-                    getString(labelRes),
-                    PixelPoint(x, y),
-                ),
-            )
-        )
-    }
-
     private fun updateConfigUi() {
         // The fish color card
         val color = Config.fishColor
@@ -314,11 +299,14 @@ class MainActivity : AppCompatActivity() {
             ColorStateList.valueOf(color)
         findViewById<TextView>(R.id.tv_fish_color_hex).text = color.toHexColor()
 
-        // The hotbar slots
-        findViewById<TextView>(R.id.tv_hotbar_rod).text =
-            getString(R.string.hotbar_slot_value, Config.rodSlotX, Config.rodSlotY)
-        findViewById<TextView>(R.id.tv_hotbar_bestiary).text =
-            getString(R.string.hotbar_slot_value, Config.bestiarySlotX, Config.bestiarySlotY)
+        // The blocked region is mandatory, so it always has a picked value to show.
+        findViewById<TextView>(R.id.tv_blocked_region).text = getString(
+            R.string.blocked_region_value,
+            Config.blockedX,
+            Config.blockedY,
+            Config.blockedW,
+            Config.blockedH,
+        )
 
         // The minigame fields
         boundFields.forEach { (view, get) ->

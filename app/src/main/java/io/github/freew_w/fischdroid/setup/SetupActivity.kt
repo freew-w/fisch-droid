@@ -23,6 +23,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.config.PixelRegion
 
 /**
  * Full-screen pixel picker used by the first-run wizard and from the main screen.
@@ -40,9 +41,8 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         const val EXTRA_RESULTS = "io.github.freew_w.fischdroid.setup.RESULTS"
 
         const val FIELD_ID_REGION = "track_region"
+        const val FIELD_ID_BLOCKED_REGION = "blocked_region"
         const val FIELD_ID_FISH_COLOR = "fish_line_color"
-        const val FIELD_ID_ROD_SLOT = "rod_slot"
-        const val FIELD_ID_BESTIARY_SLOT = "bestiary_slot"
 
         private const val KEY_REGION_FIRST = "region_first"
         private const val KEY_RESULTS = "results"
@@ -210,11 +210,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
                 showFeedback(getString(R.string.setup_color_saved, color.toHexColor()))
             }
 
-            SetupFieldType.POINT -> {
-                result = point.toIntArray()
-                showFeedback(getString(R.string.setup_point_saved))
-            }
-
             SetupFieldType.REGION -> {
                 val first = regionFirst
                 if (first == null) {
@@ -223,7 +218,7 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
                     updateUi()
                     return
                 }
-                result = RegionSelection.between(first, point).toIntArray()
+                result = PixelRegion.fromCorners(first.x, first.y, point.x, point.y).toIntArray()
                 regionFirst = null
                 showFeedback(getString(R.string.setup_region_saved))
             }
@@ -252,17 +247,14 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         }
 
         val regionStep = active.type == SetupFieldType.REGION && regionFirst != null
-        val stepText = when {
-            active.type == SetupFieldType.REGION && regionStep ->
+        val stepText = when (active.type) {
+            SetupFieldType.REGION -> if (regionStep) {
                 getString(R.string.setup_region_bottom_right_step)
-
-            active.type == SetupFieldType.REGION ->
+            } else {
                 getString(R.string.setup_region_top_left_step)
+            }
 
-            active.type == SetupFieldType.COLOR ->
-                getString(R.string.setup_color_step)
-
-            else -> getString(R.string.setup_point_step)
+            SetupFieldType.COLOR -> getString(R.string.setup_color_step)
         }
 
         fieldLabel.text = getString(R.string.setup_field_label, active.label, stepText)
@@ -281,7 +273,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             }
 
             SetupFieldType.COLOR -> getString(R.string.setup_hint_color)
-            SetupFieldType.POINT -> getString(R.string.setup_hint_point)
         }
 
         fieldProgress.setProgressCompat(completedSteps(), true)
@@ -295,7 +286,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
                 }
 
                 SetupFieldType.COLOR -> R.string.setup_confirm_sample
-                SetupFieldType.POINT -> R.string.setup_confirm_point
             }
         )
         confirmButton.isEnabled = imageLoaded
@@ -317,10 +307,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
                 formatValue(field.type, it.toIntArray())
             }
 
-            SetupFieldType.POINT -> field.initialPoint?.let {
-                formatValue(field.type, it.toIntArray())
-            }
-
             SetupFieldType.COLOR -> field.initialColor?.toHexColor()
         } ?: getString(R.string.setup_value_unset)
     }
@@ -329,10 +315,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         return when (type) {
             SetupFieldType.REGION -> (value as? IntArray)?.takeIf { it.size == 4 }?.let {
                 getString(R.string.setup_value_region, it[0], it[1], it[2], it[3])
-            } ?: getString(R.string.setup_value_unset)
-
-            SetupFieldType.POINT -> (value as? IntArray)?.takeIf { it.size == 2 }?.let {
-                getString(R.string.setup_value_point, it[0], it[1])
             } ?: getString(R.string.setup_value_unset)
 
             SetupFieldType.COLOR -> (value as? Int)?.toHexColor()
@@ -363,7 +345,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
                 null
             }
 
-            SetupFieldType.POINT -> active.initialPoint
             SetupFieldType.COLOR -> null
         }
         point?.let { picker.setCursor(it.x, it.y) }
@@ -378,7 +359,6 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         val active = field ?: return null
         return when (active.type) {
             SetupFieldType.REGION -> active.initialRegion?.let { PixelPoint(it.x, it.y) }
-            SetupFieldType.POINT -> active.initialPoint
             SetupFieldType.COLOR -> null
         }
     }
@@ -441,7 +421,7 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
                     }
                 }
 
-                SetupFieldType.REGION, SetupFieldType.POINT -> {
+                SetupFieldType.REGION -> {
                     saved.getIntArray(active.id)?.let { result = it }
                 }
             }

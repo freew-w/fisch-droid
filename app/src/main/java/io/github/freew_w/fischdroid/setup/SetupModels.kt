@@ -1,44 +1,20 @@
 package io.github.freew_w.fischdroid.setup
 
+import io.github.freew_w.fischdroid.config.PixelRegion
 import java.io.Serializable
-import kotlin.math.abs
-import kotlin.math.min
 
 /** The kinds of value the setup widget can pick from an image. */
 enum class SetupFieldType {
     /** Two pixels: top-left, then bottom-right. Stored as x, y, width, height. */
     REGION,
 
-    /** A single screen point (a hotbar slot). Stored as x, y. */
-    POINT,
-
     /** The RGB color of a single pixel. */
     COLOR,
 }
 
+/** A single screen point inside the picked image. */
 data class PixelPoint(val x: Int, val y: Int) : Serializable {
     fun toIntArray() = intArrayOf(x, y)
-}
-
-data class RegionSelection(val x: Int, val y: Int, val width: Int, val height: Int) : Serializable {
-    fun toIntArray() = intArrayOf(x, y, width, height)
-
-    companion object {
-        /**
-         * Builds an inclusive pixel region from two corners. Two adjacent corners still describe
-         * a 1x1 region, so width and height are the distance plus one.
-         */
-        fun between(first: PixelPoint, second: PixelPoint): RegionSelection {
-            val left = min(first.x, second.x)
-            val top = min(first.y, second.y)
-            return RegionSelection(
-                x = left,
-                y = top,
-                width = abs(first.x - second.x) + 1,
-                height = abs(first.y - second.y) + 1,
-            )
-        }
-    }
 }
 
 /**
@@ -49,25 +25,16 @@ data class SetupField(
     val id: String,
     val label: String,
     val type: SetupFieldType,
-    val initialRegion: RegionSelection? = null,
-    val initialPoint: PixelPoint? = null,
+    val initialRegion: PixelRegion? = null,
     val initialColor: Int? = null,
 ) : Serializable {
     companion object {
-        fun region(id: String, label: String, initial: RegionSelection? = null) =
+        fun region(id: String, label: String, initial: PixelRegion? = null) =
             SetupField(
                 id = id,
                 label = label,
                 type = SetupFieldType.REGION,
                 initialRegion = initial,
-            )
-
-        fun point(id: String, label: String, initial: PixelPoint? = null) =
-            SetupField(
-                id = id,
-                label = label,
-                type = SetupFieldType.POINT,
-                initialPoint = initial,
             )
 
         fun color(id: String, label: String, initial: Int? = null) =

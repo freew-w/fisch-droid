@@ -3,6 +3,7 @@ package io.github.freew_w.fischdroid.overlay
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -44,6 +45,7 @@ class DetectionHud(
 
         private val secondary = ContextCompat.getColor(context, R.color.md_secondary)
         private val primary = ContextCompat.getColor(context, R.color.md_primary)
+        private val error = ContextCompat.getColor(context, R.color.md_error)
         private val halo = ColorUtils.setAlphaComponent(
             ContextCompat.getColor(context, R.color.md_inverse_surface), 140
         )
@@ -82,14 +84,32 @@ class DetectionHud(
             style = Paint.Style.FILL
         }
 
+        /**
+         * A shake sighting the pipeline refused to tap because it lands inside the blocked region:
+         * dashed and in the error colour, so it never reads as a real detection.
+         */
+        private val shakeBlockedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = error
+            style = Paint.Style.STROKE
+            strokeWidth = shakeStroke
+            strokeCap = Paint.Cap.ROUND
+            pathEffect = DashPathEffect(floatArrayOf(dp(8f), dp(6f)), 0f)
+        }
+        private val shakeBlockedCenterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = error
+            style = Paint.Style.FILL
+        }
+
         var fish: Fish? = null
         var bar: Bar? = null
         var shake: ShakeButton? = null
+        var shakeBlocked = false
 
         fun clearDetections() {
             fish = null
             bar = null
             shake = null
+            shakeBlocked = false
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -137,9 +157,11 @@ class DetectionHud(
                 val centerX = it.centerX.toFloat()
                 val y = it.centerY.toFloat()
                 val radius = it.radius.toFloat()
+                val ringPaint = if (shakeBlocked) shakeBlockedPaint else shakePaint
+                val dotPaint = if (shakeBlocked) shakeBlockedCenterPaint else shakeCenterPaint
                 canvas.drawCircle(centerX, y, radius, shakeHaloPaint)
-                canvas.drawCircle(centerX, y, radius, shakePaint)
-                canvas.drawCircle(centerX, y, dotRadius, shakeCenterPaint)
+                canvas.drawCircle(centerX, y, radius, ringPaint)
+                canvas.drawCircle(centerX, y, dotRadius, dotPaint)
             }
         }
     }
@@ -152,6 +174,7 @@ class DetectionHud(
     private var lastFish: Fish? = null
     private var lastBar: Bar? = null
     private var lastShake: ShakeButton? = null
+    private var lastShakeBlocked = false
     private var shakeVisible = false
 
     @Synchronized
@@ -207,13 +230,15 @@ class DetectionHud(
     }
 
     @Synchronized
-    override fun showShake(button: ShakeButton?) {
-        if (shakeVisible && button == lastShake) return
+    override fun showShake(button: ShakeButton?, blocked: Boolean) {
+        if (shakeVisible && button == lastShake && blocked == lastShakeBlocked) return
         shakeVisible = true
         lastShake = button
+        lastShakeBlocked = blocked
         mainHandler.post {
             hudView?.let {
                 it.shake = button
+                it.shakeBlocked = blocked
                 it.invalidate()
             }
         }
@@ -225,6 +250,7 @@ class DetectionHud(
         lastFish = null
         lastBar = null
         lastShake = null
+        lastShakeBlocked = false
         shakeVisible = false
         mainHandler.post {
             hudView?.let {

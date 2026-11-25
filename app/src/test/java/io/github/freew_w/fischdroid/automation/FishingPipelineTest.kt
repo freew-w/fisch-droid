@@ -1,7 +1,7 @@
 package io.github.freew_w.fischdroid.automation
 
 import android.graphics.Bitmap
-import io.github.freew_w.fischdroid.config.HotbarSlots
+import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.control.ControlTuning
@@ -14,6 +14,7 @@ import io.github.freew_w.fischdroid.detection.ShakeAnalyzer
 import io.github.freew_w.fischdroid.detection.ShakeButton
 import io.github.freew_w.fischdroid.detection.TrackGeometry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,7 +23,12 @@ class FishingPipelineTest {
     private val settings = Settings(
         track = TrackGeometry(x = 0, y = 0, width = 1000, height = 100, rodControl = 0f),
         control = ControlTuning(positionGain = 4f, velocityGain = 3.2f, switchBand = 50f),
-        hotbar = HotbarSlots(rodX = ROD_X, rodY = SLOT_Y, bestiaryX = BESTIARY_X, bestiaryY = SLOT_Y),
+        blockedRegion = PixelRegion(
+            x = BLOCKED_X,
+            y = BLOCKED_Y,
+            width = BLOCKED_W,
+            height = BLOCKED_H,
+        ),
         fishColor = 0,
     )
 
@@ -40,66 +46,38 @@ class FishingPipelineTest {
     )
 
     @Test
-    fun firstSearchFrameBurstsThenCasts() {
+    fun plainCastUsesTheFrameCentre() {
         pipeline.start()
 
         pipeline.step(frame(), settings, nowMs = 2_000L)
 
         assertEquals(GameState.SEARCHING, pipeline.currentState)
-        assertEquals(
-            listOf(
-                PressStep(BESTIARY_X, SLOT_Y, 30L, 250L),
-                PressStep(BESTIARY_X, SLOT_Y, 30L, 250L),
-                PressStep(ROD_X, SLOT_Y, 30L, 250L),
-                PressStep(CENTRE_X, CENTRE_Y, 500L, 0L),
-            ),
-            gestures.sequences.single(),
-        )
-        assertTrue("the burst carries the cast itself", gestures.presses.isEmpty())
+        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
     }
 
     @Test
-    fun repeatCastsArePlainCentrePresses() {
+    fun repeatCastsKeepTheOneSecondCadence() {
         pipeline.start()
         pipeline.step(frame(), settings, nowMs = 2_000L)
 
         pipeline.step(frame(), settings, nowMs = 2_500L)
-        assertTrue("no second burst while waiting", gestures.presses.isEmpty())
+        assertEquals("no cast before a full cadence elapsed", 1, gestures.presses.size)
 
-        // The burst occupies the injector until 2000 + 1340 ms; a press inside that window would
-        // cancel the cast stroke, so the repeat cast waits a full cadence after the burst ends.
         pipeline.step(frame(), settings, nowMs = 3_000L)
-        assertTrue("no press inside the burst", gestures.presses.isEmpty())
-
-        pipeline.step(frame(), settings, nowMs = 4_400L)
-        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
-        assertEquals(1, gestures.sequences.size)
-    }
-
-    @Test
-    fun shakeTapsWaitForTheBurstToFinish() {
-        val button = ShakeButton(centerX = 500, centerY = 600, radius = 40, score = 1.0)
-        pipeline.start()
-        pipeline.step(frame(), settings, nowMs = 2_000L)
-
-        pipeline.step(frame(shakeButton = button), settings, nowMs = 2_400L)
-        assertEquals(GameState.SHAKING, pipeline.currentState)
-        assertTrue("a shake tap must not cut into the burst's cast stroke", gestures.presses.isEmpty())
-
-        pipeline.step(frame(shakeButton = button), settings, nowMs = 3_400L)
-        assertEquals(1, gestures.presses.size)
+        assertEquals(2, gestures.presses.size)
     }
 
     @Test
     fun shakeButtonTapsAndSuppressesCasting() {
-        val button = ShakeButton(centerX = 500, centerY = 600, radius = 40, score = 1.0)
+        val button = outsideButton()
         pipeline.start()
 
         pipeline.step(frame(shakeButton = button), settings, 2_000L)
         assertEquals(GameState.SHAKING, pipeline.currentState)
         assertEquals(1, gestures.presses.size)
-        assertEquals(500, gestures.presses[0].first)
+        assertEquals(button.centerX, gestures.presses[0].first)
         assertEquals(40L, gestures.presses[0].third)
+        assertEquals(false, hud.shakeBlocked)
 
         pipeline.step(frame(shakeButton = button), settings, 2_050L)
         assertEquals("taps are throttled to the 100 ms scan interval", 1, gestures.presses.size)
@@ -116,15 +94,72 @@ class FishingPipelineTest {
 
         pipeline.step(frame(), settings, 3_200L)
         assertEquals(
-            "the first cast still opens the hotbar burst",
-            listOf(
-                PressStep(BESTIARY_X, SLOT_Y, 30L, 250L),
-                PressStep(BESTIARY_X, SLOT_Y, 30L, 250L),
-                PressStep(ROD_X, SLOT_Y, 30L, 250L),
-                PressStep(CENTRE_X, CENTRE_Y, 500L, 0L),
-            ),
-            gestures.sequences.single(),
+            "the cast resumes one cadence after the last sighting",
+            3,
+            gestures.presses.size
         )
+        assertEquals(Triple(CENTRE_X, CENTRE_Y, 500L), gestures.presses.last())
+    }
+
+    @Test
+    fun shakeTapInsideTheBlockedRegionIsDropped() {
+        val button = blockedButton()
+        pipeline.start()
+
+        pipeline.step(frame(shakeButton = button), settings, 2_000L)
+
+        assertTrue(
+            "the open-inventory control is never tapped, only the centre cast fires",
+            gestures.presses.all { it.first == CENTRE_X && it.second == CENTRE_Y }
+        )
+        assertEquals(
+            "the blocked sighting is still drawn, in the blocked style",
+            button,
+            hud.shake
+        )
+        assertTrue(hud.shakeBlocked)
+        assertEquals(GameState.SEARCHING, pipeline.currentState)
+    }
+
+    @Test
+    fun blockedSightingDoesNotDelayTheCast() {
+        val button = blockedButton()
+        pipeline.start()
+
+        // The triangle sits on screen permanently, so a sighting over it must never push the cast
+        // cadence back — otherwise the macro would never cast at all.
+        pipeline.step(frame(shakeButton = button), settings, 500L)
+        assertTrue(gestures.presses.isEmpty())
+
+        pipeline.step(frame(shakeButton = button), settings, 1_000L)
+        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
+    }
+
+    @Test
+    fun shakeTapOutsideTheBlockedRegionIsPressed() {
+        val button = outsideButton()
+        assertTrue(
+            "the fixture must keep the shake button clear of the blocked region",
+            !settings.blockedRegion.contains(button.centerX, button.centerY),
+        )
+        pipeline.start()
+        pipeline.step(frame(shakeButton = button), settings, 2_000L)
+
+        assertEquals(1, gestures.presses.size)
+        assertEquals(button.centerX, gestures.presses[0].first)
+        assertEquals(button.centerY, gestures.presses[0].second)
+    }
+
+    @Test
+    fun blockedRegionContainsOnlyItsOwnPixels() {
+        val region = PixelRegion(x = 10, y = 20, width = 30, height = 40)
+
+        assertTrue(region.contains(10, 20))
+        assertTrue(region.contains(39, 59))
+        assertFalse(region.contains(40, 59))
+        assertFalse(region.contains(39, 60))
+        assertFalse(region.contains(9, 20))
+        assertTrue("an empty region contains nothing", !PixelRegion(0, 0, 0, 0).contains(0, 0))
     }
 
     @Test
@@ -152,7 +187,7 @@ class FishingPipelineTest {
     }
 
     @Test
-    fun leavingMinigameRearmsTheHotbarBurst() {
+    fun leavingMinigameDelaysTheNextCastByOneCadence() {
         pipeline.start()
         fishFrame()
 
@@ -160,22 +195,13 @@ class FishingPipelineTest {
 
         assertEquals(GameState.SEARCHING, pipeline.currentState)
         assertEquals(false, gestures.holds.last())
+        assertTrue("no cast on the closing screen", gestures.presses.isEmpty())
 
-        pipeline.step(frame(), settings, 3_200L)
-        assertEquals(
-            "the closing screen swallows taps, so the burst waits for it",
-            0,
-            gestures.sequences.size
-        )
+        pipeline.step(frame(), settings, 3_000L)
+        assertEquals("the cadence restarts when the minigame ended", 0, gestures.presses.size)
 
-        pipeline.step(frame(), settings, 5_200L)
-
-        assertEquals(
-            "leaving the minigame arms the burst for the next cast",
-            1,
-            gestures.sequences.size
-        )
-        assertEquals(PressStep(CENTRE_X, CENTRE_Y, 500L, 0L), gestures.sequences.single().last())
+        pipeline.step(frame(), settings, 3_100L)
+        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
     }
 
     @Test
@@ -256,18 +282,25 @@ class FishingPipelineTest {
         shakeButton = shakeButton,
     )
 
+    /** Sits well clear of the blocked region. */
+    private fun outsideButton() =
+        ShakeButton(centerX = CENTRE_X, centerY = CENTRE_Y, radius = 40, score = 1.0)
+
+    /** Sits in the middle of the blocked region, where the open-inventory control lives. */
+    private fun blockedButton() = ShakeButton(
+        centerX = BLOCKED_X + BLOCKED_W / 2,
+        centerY = BLOCKED_Y + BLOCKED_H / 2,
+        radius = 40,
+        score = 1.0,
+    )
+
     private class FakeGestures : GestureSink {
         val presses = mutableListOf<Triple<Int, Int, Long>>()
-        val sequences = mutableListOf<List<PressStep>>()
         val holds = mutableListOf<Boolean>()
         val holdPoints = mutableListOf<Pair<Int, Int>>()
 
         override fun press(x: Int, y: Int, durationMs: Long) {
             presses += Triple(x, y, durationMs)
-        }
-
-        override fun pressSequence(steps: List<PressStep>) {
-            sequences += steps
         }
 
         override fun setHolding(hold: Boolean, x: Int, y: Int) {
@@ -280,6 +313,7 @@ class FishingPipelineTest {
         var fish: Fish? = null
         var bar: Bar? = null
         var shake: ShakeButton? = null
+        var shakeBlocked = false
         var clearCount = 0
 
         override fun showMinigame(fish: Fish?, bar: Bar?) {
@@ -287,8 +321,9 @@ class FishingPipelineTest {
             this.bar = bar
         }
 
-        override fun showShake(button: ShakeButton?) {
+        override fun showShake(button: ShakeButton?, blocked: Boolean) {
             shake = button
+            shakeBlocked = blocked
         }
 
         override fun clear() {
@@ -296,6 +331,7 @@ class FishingPipelineTest {
             fish = null
             bar = null
             shake = null
+            shakeBlocked = false
         }
     }
 
@@ -321,8 +357,11 @@ class FishingPipelineTest {
         const val FRAME_HEIGHT = 1080
         const val CENTRE_X = FRAME_WIDTH / 2
         const val CENTRE_Y = FRAME_HEIGHT / 2
-        const val ROD_X = 1700
-        const val BESTIARY_X = 1500
-        const val SLOT_Y = 1000
+
+        /** A hotbar-centre control, low on the screen and away from the frame centre. */
+        const val BLOCKED_X = 800
+        const val BLOCKED_Y = 800
+        const val BLOCKED_W = 320
+        const val BLOCKED_H = 200
     }
 }
