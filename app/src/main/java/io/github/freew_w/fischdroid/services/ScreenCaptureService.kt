@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.createBitmap
 import androidx.window.layout.WindowMetricsCalculator
 import io.github.freew_w.fischdroid.Orchestrator
+import io.github.freew_w.fischdroid.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -171,7 +172,7 @@ class ScreenCaptureService : Service() {
         val notification =
             NotificationCompat.Builder(this, channelId).setContentTitle("Fisch Droid")
                 .setContentText("Capturing screen for automation")
-                .setSmallIcon(android.R.drawable.ic_menu_camera).build()
+                .setSmallIcon(R.drawable.ic_launcher_monochrome).build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
