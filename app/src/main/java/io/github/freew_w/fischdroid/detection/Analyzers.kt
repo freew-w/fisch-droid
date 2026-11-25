@@ -18,18 +18,12 @@ interface FishBarAnalyzer {
 
 /** Reports whether the cream "C$" HUD indicator is visible (i.e. the game is *not* in the minigame). */
 interface CoinsAnalyzer {
-    fun isVisible(
-        bitmap: Bitmap,
-        width: Int = bitmap.width,
-        height: Int = bitmap.height,
-    ): Boolean
+    /** [width]/[height] are the real frame size; a [Bitmap] can carry row-stride padding. */
+    fun isVisible(bitmap: Bitmap, width: Int, height: Int): Boolean
 }
 
 /** Finds the "SHAKE" button. Returns null for portrait frames and frames without the button. */
 interface ShakeAnalyzer {
-    fun find(
-        bitmap: Bitmap,
-        width: Int = bitmap.width,
-        height: Int = bitmap.height,
-    ): ShakeButton?
+    /** [width]/[height] are the real frame size; a [Bitmap] can carry row-stride padding. */
+    fun find(bitmap: Bitmap, width: Int, height: Int): ShakeButton?
 }

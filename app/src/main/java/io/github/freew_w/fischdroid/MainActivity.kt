@@ -25,6 +25,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.services.ScreenCaptureService
 import io.github.freew_w.fischdroid.services.TapService
 import io.github.freew_w.fischdroid.setup.SetupActivity
@@ -53,11 +54,10 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
-            val intent = Intent(this, ScreenCaptureService::class.java).apply {
-                putExtra("resultCode", result.resultCode)
-                putExtra("data", result.data)
-            }
-            startForegroundService(intent)
+            val data = result.data ?: return@registerForActivityResult
+            startForegroundService(
+                ScreenCaptureService.startIntent(this, result.resultCode, data)
+            )
         }
     }
 
@@ -80,17 +80,11 @@ class MainActivity : AppCompatActivity() {
         val values = SetupActivity.results(result.data) ?: return@registerForActivityResult
 
         values.getIntArray(SetupActivity.FIELD_ID_REGION)?.takeIf { it.size == 4 }?.let { region ->
-            Config.trackX = region[0]
-            Config.trackY = region[1]
-            Config.trackW = region[2]
-            Config.trackH = region[3]
+            Config.trackRegion = PixelRegion(region[0], region[1], region[2], region[3])
         }
         values.getIntArray(SetupActivity.FIELD_ID_BLOCKED_REGION)?.takeIf { it.size == 4 }
             ?.let { region ->
-                Config.blockedX = region[0]
-                Config.blockedY = region[1]
-                Config.blockedW = region[2]
-                Config.blockedH = region[3]
+                Config.blockedRegion = PixelRegion(region[0], region[1], region[2], region[3])
             }
         if (values.containsKey(SetupActivity.FIELD_ID_FISH_COLOR)) {
             Config.fishColor = values.getInt(SetupActivity.FIELD_ID_FISH_COLOR)
@@ -137,11 +131,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btn_toggle_capture).setOnClickListener {
             if (ScreenCaptureService.isActive) {
-                startService(
-                    Intent(this, ScreenCaptureService::class.java).putExtra(
-                        "ACTION", "STOP"
-                    )
-                )
+                startService(ScreenCaptureService.stopIntent(this))
             } else {
                 requestNotificationsThenCapture()
             }
@@ -272,21 +262,23 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_fish_color_hex).text = color.toHexColor()
 
         // The blocked region is mandatory, so it always has a picked value to show.
+        val blocked = Config.blockedRegion
         findViewById<TextView>(R.id.tv_blocked_region).text = getString(
             R.string.blocked_region_value,
-            Config.blockedX,
-            Config.blockedY,
-            Config.blockedW,
-            Config.blockedH,
+            blocked.x,
+            blocked.y,
+            blocked.width,
+            blocked.height,
         )
 
         // The track region is picked with the setup widget, so it is shown, never typed.
+        val track = Config.trackRegion
         findViewById<TextView>(R.id.tv_track_region).text = getString(
             R.string.track_region_value,
-            Config.trackX,
-            Config.trackY,
-            Config.trackW,
-            Config.trackH,
+            track.x,
+            track.y,
+            track.width,
+            track.height,
         )
 
         // The minigame fields

@@ -18,8 +18,9 @@ import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
 
 /**
- * First-run, four-step setup. Writes the values to [Config] and marks setup complete so the
- * wizard is skipped on later launches. It can be reopened from the main screen at any time.
+ * First-run, four-step setup. Writes the picked values to [Config]; setup counts as complete once
+ * both regions are stored there, so the wizard is skipped on later launches. It can be reopened
+ * from the main screen at any time.
  */
 class SetupWizardActivity : AppCompatActivity() {
 
@@ -123,20 +124,10 @@ class SetupWizardActivity : AppCompatActivity() {
         progress.max = STEP_COUNT
         selectedColor = savedInstanceState?.getInt(KEY_COLOR, Config.fishColor) ?: Config.fishColor
 
-        blockedRegion = PixelRegion(
-            Config.blockedX,
-            Config.blockedY,
-            Config.blockedW,
-            Config.blockedH,
-        )
+        blockedRegion = Config.blockedRegion
         updateBlockedUi()
 
-        trackRegion = PixelRegion(
-            Config.trackX,
-            Config.trackY,
-            Config.trackW,
-            Config.trackH,
-        )
+        trackRegion = Config.trackRegion
         updateTrackUi(picked = false)
         updateColorUi(picked = false)
 
@@ -280,14 +271,8 @@ class SetupWizardActivity : AppCompatActivity() {
             return
         }
 
-        Config.blockedX = blockedRegion.x
-        Config.blockedY = blockedRegion.y
-        Config.blockedW = blockedRegion.width
-        Config.blockedH = blockedRegion.height
-        Config.trackX = trackRegion.x
-        Config.trackY = trackRegion.y
-        Config.trackW = trackRegion.width
-        Config.trackH = trackRegion.height
+        Config.blockedRegion = blockedRegion
+        Config.trackRegion = trackRegion
         Config.fishColor = selectedColor
 
         setResult(RESULT_OK)

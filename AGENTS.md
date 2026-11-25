@@ -71,7 +71,9 @@ AndroidX, not declared in `app/build.gradle.kts`.
   the system's enabled-service list (not the pipeline), `btn_toggle_capture` is disabled until it
   is true, `requestNotificationsThenCapture`/`launchScreenCapture` toast
   `capture_requires_accessibility`, and `ScreenCaptureService.onStartCommand` refuses a non-STOP
-  start. `ScreenCaptureService.isActive` (companion flag + listener registry) is set when a session
+  start. The service's intent extras are private: the only two requests it accepts are built by
+  `ScreenCaptureService.startIntent(context, resultCode, data)` and `stopIntent(context)`.
+  `ScreenCaptureService.isActive` (companion flag + listener registry) is set when a session
   is created and cleared in `releaseSession`; `MainActivity.renderStatus` (called from `onCreate`,
   `onStart` via the listener, and `onResume`) tints `card_hero` red (`md_error_container`) for
   "Accessibility needed", sand (`md_tertiary_container`) for "Capture ready to start", and sea-blue
@@ -93,8 +95,10 @@ AndroidX, not declared in `app/build.gradle.kts`.
   `SEARCHING`, `SHAKING`, and `MINIGAME`:
   - `processFrame` first asks `CoinsDetector.isVisible`. The cream "C$" indicator means the HUD is
     visible and therefore the game is **not** in the minigame.
-  - Not in the minigame: sample `ShakeDetector` at most every 100 ms. A detected button puts the
-    pipeline in `SHAKING` and taps its centre for 40 ms, at most once per 100 ms. Otherwise it is
+  - Not in the minigame: sample `ShakeDetector` at most every 100 ms (`SHAKE_SCAN_INTERVAL_MS`). A
+    detected button puts the pipeline in `SHAKING` and taps its centre for 40 ms, at most once per
+    scan interval — the same constant, because a detected button is cached and re-reported on every
+    frame until the next scan, so the tap needs that throttle to fire once per sighting. Otherwise it is
     `SEARCHING` and presses the frame centre (`frameWidth / 2`, `frameHeight / 2`) for 500 ms at
     most once per second. A shake detection also delays the next cast, preserving the old cadence.
   - The blocked region is the open-inventory control: the black triangle above the hotbar centre
@@ -118,13 +122,16 @@ AndroidX, not declared in `app/build.gradle.kts`.
     `GameState` and a branch in `step`, not by widening detector types.
 - `Settings`/`Config.snapshot()` is read once per frame, so edits made in the main screen or setup
   screens apply live (including `fishColor`), without giving the pipeline a `SharedPreferences`
-  dependency. Add a new tunable to `Settings` and `Config.snapshot()`.
+  dependency. Add a new scalar tunable to `Settings`, `Config` and `Config.snapshot()`; a new picked
+  rectangle also needs a prefix constant and one `var` whose getter/setter go through
+  `readRegion`/`writeRegion`, so its four keys are assigned together.
 - `CoinsDetector` is calibration-free: it masks the cream `#FFFDE4` fill (+/-12 per channel), scans
   only the bottom-right ROI (`x, y >= 0.85` of the frame), keeps components 1.8-5.5 % of frame
-  height with glyph aspect 0.30-1.30, then takes the rightmost `C`/`$` pair (combined aspect
+  height with glyph aspect 0.30-1.30, then accepts the first `C`/`$` pair (combined aspect
   0.85-1.60, height ratio <= 1.45, right edge within 0.8 glyph heights) whose centre is at
-  `x >= 0.93 w`, `y >= 0.88 h`. Color and ratio tunables are the constants in its companion object;
-  inputs smaller than 320x240 are treated as C$ crops. Pass the real frame width/height (not
+  `x >= 0.93 w`, `y >= 0.88 h`. Only the presence of a pair matters, so the search stops at the
+  first candidate that clears every ratio check. Color and ratio tunables are the constants in its
+  companion object. Pass the real frame width/height (not
   `bitmap.width`, which may include row-stride padding). While a full-screen overlay hides "C$",
   the pipeline reads "in minigame", which is accepted.
 - `ShakeDetector` is calibration-free: it looks for five equal-height white glyphs in a roughly
@@ -156,9 +163,13 @@ AndroidX, not declared in `app/build.gradle.kts`.
   rod control, control gains, the blocked region, and fish colour are persisted by `config/Config.kt`
   as `track_*`, `position_gain`/`velocity_gain`/`switch_band`, `blocked_x`/`blocked_y`/`blocked_w`/
   `blocked_h`, and `fish_color`, and edited on the main screen or in
-  `setup/SetupActivity`. Recalibrate the `Config` defaults for
+  `setup/SetupActivity`. Regions are `var` properties (`Config.trackRegion`, `Config.blockedRegion`)
+  stored as `track_x`/`_y`/`_w`/`_h` and `blocked_…`; assigning a `PixelRegion` goes through
+  `writeRegion` and commits all four keys at once, so a region cannot be read half-written, and there
+  are no per-component setters. Recalibrate the `Config` defaults for
   another device; the C$ and shake detectors are calibration-free and should only need their
-  constants adjusted. The HUD's Y position is derived from `Config.trackY`/`trackH` minus 150 px.
+  constants adjusted. The HUD's Y position is derived from `Config.trackRegion` (`y + height / 2`)
+  minus 150 px.
 - `OverlayHost` owns both overlays and gives them one `show()`/`hide()` lifecycle. `DetectionHud`
   is a class implementing `DetectionHudSink`; it coalesces identical updates (shake button plus its
   blocked flag) and posts view

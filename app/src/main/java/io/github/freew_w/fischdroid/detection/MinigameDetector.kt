@@ -142,14 +142,13 @@ class MinigameDetector : FishBarAnalyzer {
         Find all possible bars from edges
         Score all possible bars based on their distance from last bar and brightness to find the best bar
 
-    Find the fish and bar for five rows
-    For fish and bar center:
+    Find the fish and bar for five scan rows
+    For the fish and bar center:
         Filter out the nulls
         Sort them
         Take the median
-        Validate them (valid when its x coordinate is within the track)
-    Add bar center to history
-    Take median from history
+        Validate them (valid when their x coordinate is within the track)
+    Narrow the next scan around the previous fish and bar positions
     Return the fish and bar
      */
     override fun detect(bitmap: Bitmap, spec: DetectionSpec): Pair<Fish?, Bar?> {

@@ -73,7 +73,8 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
     private lateinit var cursorSwatch: View
     private lateinit var emptyState: View
 
-    private var field: SetupField? = null
+    /** The field being picked; set in [onCreate], which finishes when the intent carries none. */
+    private lateinit var field: SetupField
     private var totalSteps = 1
     private var result: Any? = null
     private var regionFirst: PixelPoint? = null
@@ -100,13 +101,11 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             insets
         }
 
-        field = readField(intent)
-        val active = field
-        if (active == null) {
+        field = readField(intent) ?: run {
             finish()
             return
         }
-        totalSteps = if (active.type == SetupFieldType.REGION) 2 else 1
+        totalSteps = if (field.type == SetupFieldType.REGION) 2 else 1
 
         picker = findViewById(R.id.pixel_picker)
         confirmButton = findViewById(R.id.btn_setup_confirm)
@@ -200,10 +199,9 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             return
         }
 
-        val active = field ?: return
         val point = picker.cursor
 
-        when (active.type) {
+        when (field.type) {
             SetupFieldType.COLOR -> {
                 val color = picker.colorAtCursor()
                 result = color
@@ -229,13 +227,12 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
     }
 
     private fun saveAndFinish() {
-        if (field == null || !isDone()) return
+        if (!isDone()) return
         setResult(RESULT_OK, Intent().putExtra(EXTRA_RESULTS, resultsBundle()))
         finish()
     }
 
     private fun updateUi() {
-        val active = field ?: return
         if (isDone()) {
             fieldLabel.text = getString(R.string.setup_all_set)
             fieldValue.text = getString(R.string.setup_ready_to_save)
@@ -246,8 +243,8 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             return
         }
 
-        val regionStep = active.type == SetupFieldType.REGION && regionFirst != null
-        val stepText = when (active.type) {
+        val regionStep = field.type == SetupFieldType.REGION && regionFirst != null
+        val stepText = when (field.type) {
             SetupFieldType.REGION -> if (regionStep) {
                 getString(R.string.setup_region_bottom_right_step)
             } else {
@@ -257,15 +254,15 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             SetupFieldType.COLOR -> getString(R.string.setup_color_step)
         }
 
-        fieldLabel.text = getString(R.string.setup_field_label, active.label, stepText)
+        fieldLabel.text = getString(R.string.setup_field_label, field.label, stepText)
         fieldValue.text = when {
             regionStep -> regionFirst?.let {
                 getString(R.string.setup_value_top_left, it.x, it.y)
             } ?: getString(R.string.setup_value_unset)
 
-            else -> valueLabel(active)
+            else -> valueLabel(field)
         }
-        fieldHint.text = when (active.type) {
+        fieldHint.text = when (field.type) {
             SetupFieldType.REGION -> if (regionStep) {
                 getString(R.string.setup_hint_region_second)
             } else {
@@ -278,7 +275,7 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         fieldProgress.setProgressCompat(completedSteps(), true)
 
         confirmButton.setText(
-            when (active.type) {
+            when (field.type) {
                 SetupFieldType.REGION -> if (regionStep) {
                     R.string.setup_confirm_bottom_right
                 } else {
@@ -295,7 +292,7 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
 
     private fun completedSteps(): Int {
         if (isDone()) return totalSteps
-        return if (field?.type == SetupFieldType.REGION && regionFirst != null) 1 else 0
+        return if (field.type == SetupFieldType.REGION && regionFirst != null) 1 else 0
     }
 
     private fun valueLabel(field: SetupField): String {
@@ -336,11 +333,10 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
 
     private fun focusActiveFieldCursor() {
         if (!imageLoaded || isDone()) return
-        val active = field ?: return
 
-        val point = when (active.type) {
+        val point = when (field.type) {
             SetupFieldType.REGION -> if (regionFirst == null) {
-                active.initialRegion?.let { PixelPoint(it.x, it.y) }
+                field.initialRegion?.let { PixelPoint(it.x, it.y) }
             } else {
                 null
             }
@@ -356,9 +352,8 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             return it
         }
         if (isDone()) return null
-        val active = field ?: return null
-        return when (active.type) {
-            SetupFieldType.REGION -> active.initialRegion?.let { PixelPoint(it.x, it.y) }
+        return when (field.type) {
+            SetupFieldType.REGION -> field.initialRegion?.let { PixelPoint(it.x, it.y) }
             SetupFieldType.COLOR -> null
         }
     }
@@ -400,7 +395,7 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
 
     private fun resultsBundle(): Bundle {
         val bundle = Bundle()
-        val id = field?.id ?: return bundle
+        val id = field.id
         when (val value = result) {
             is Int -> bundle.putInt(id, value)
             is IntArray -> bundle.putIntArray(id, value)
@@ -413,16 +408,15 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
             PixelPoint(it[0], it[1])
         }
         state.getBundle(KEY_RESULTS)?.let { saved ->
-            val active = field ?: return@let
-            when (active.type) {
+            when (field.type) {
                 SetupFieldType.COLOR -> {
-                    if (saved.containsKey(active.id)) {
-                        result = saved.getInt(active.id)
+                    if (saved.containsKey(field.id)) {
+                        result = saved.getInt(field.id)
                     }
                 }
 
                 SetupFieldType.REGION -> {
-                    saved.getIntArray(active.id)?.let { result = it }
+                    saved.getIntArray(field.id)?.let { result = it }
                 }
             }
         }

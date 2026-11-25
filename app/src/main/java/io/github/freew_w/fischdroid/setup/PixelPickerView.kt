@@ -161,14 +161,6 @@ class PixelPickerView @JvmOverloads constructor(
 
     fun colorAtCursor(): Int = pixelColor(cursorX, cursorY)
 
-    fun textAtCursor(): String = bitmap?.let {
-        if (cursorX in 0 until it.width && cursorY in 0 until it.height) {
-            String.format("#%06X", pixelColor(cursorX, cursorY) and 0xFFFFFF)
-        } else {
-            ""
-        }
-    } ?: ""
-
     fun fitToScreen() {
         if (bitmap == null) return
         pendingCursor = PixelPoint(cursorX, cursorY)

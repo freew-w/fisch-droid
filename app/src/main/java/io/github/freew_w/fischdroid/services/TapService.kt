@@ -16,10 +16,10 @@ import io.github.freew_w.fischdroid.automation.GestureSink
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.overlay.OverlayHost
 
-private const val TAG = "TapService"
-
 class TapService : AccessibilityService(), GestureSink {
     companion object {
+        private const val TAG = "TapService"
+
         private const val STROKE_DURATION_MS = 20L
         private const val RELEASE_DURATION_MS = 1L
         private const val HOLD_JITTER_PX = 1f
@@ -114,7 +114,10 @@ class TapService : AccessibilityService(), GestureSink {
         overlayHost?.hide()
         val overlays = OverlayHost(
             service = this,
-            drawY = { Config.trackY + Config.trackH / 2f - HUD_OFFSET_PX },
+            drawY = {
+                val track = Config.trackRegion
+                track.y + track.height / 2f - HUD_OFFSET_PX
+            },
             isRunning = { Orchestrator.isRunning },
             onToggle = { Orchestrator.toggle() },
         )

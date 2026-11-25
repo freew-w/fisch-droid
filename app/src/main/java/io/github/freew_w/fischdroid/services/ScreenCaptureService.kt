@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
@@ -34,6 +35,22 @@ import java.util.concurrent.CopyOnWriteArraySet
 class ScreenCaptureService : Service() {
     companion object {
         private const val TAG = "ScreenCaptureService"
+        private const val CHANNEL_ID = "screen_capture_channel"
+
+        private const val EXTRA_ACTION = "ACTION"
+        private const val ACTION_STOP = "STOP"
+        private const val EXTRA_RESULT_CODE = "resultCode"
+        private const val EXTRA_RESULT_DATA = "data"
+
+        /** Builds the start request for a granted [MediaProjectionManager] consent result. */
+        fun startIntent(context: Context, resultCode: Int, data: Intent): Intent =
+            Intent(context, ScreenCaptureService::class.java)
+                .putExtra(EXTRA_RESULT_CODE, resultCode)
+                .putExtra(EXTRA_RESULT_DATA, data)
+
+        /** Builds the request that ends a running capture session. */
+        fun stopIntent(context: Context): Intent =
+            Intent(context, ScreenCaptureService::class.java).putExtra(EXTRA_ACTION, ACTION_STOP)
 
         /** True while a capture session is live. Read by the main screen in the same process. */
         @Volatile
@@ -59,7 +76,7 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private class CaptureSession(
+    private data class CaptureSession(
         val projection: MediaProjection,
         var reader: ImageReader,
         var display: VirtualDisplay,
@@ -77,12 +94,8 @@ class ScreenCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.getStringExtra("ACTION") == "STOP") {
-            if (session != null) {
-                stop()
-            } else {
-                stopSelf()
-            }
+        if (intent?.getStringExtra(EXTRA_ACTION) == ACTION_STOP) {
+            stop()
             return START_NOT_STICKY
         }
 
@@ -97,8 +110,10 @@ class ScreenCaptureService : Service() {
         startForegroundWithNotification()
 
         val resultCode =
-            intent?.getIntExtra("resultCode", Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
-        @Suppress("DEPRECATION") val data = intent?.getParcelableExtra<Intent>("data") ?: run {
+            intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+                ?: Activity.RESULT_CANCELED
+        @Suppress("DEPRECATION")
+        val data = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA) ?: run {
             stop()
             return START_NOT_STICKY
         }
@@ -115,13 +130,13 @@ class ScreenCaptureService : Service() {
             }
         }, null)
 
-        val (width, height, density) = screenMetrics()
-        val reader = newImageReader(width, height)
+        val size = screenMetrics()
+        val reader = newImageReader(size.width, size.height)
         val display = projection.createVirtualDisplay(
             "FischDroidCapture",
-            width,
-            height,
-            density,
+            size.width,
+            size.height,
+            size.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader.surface,
             null,
@@ -147,10 +162,10 @@ class ScreenCaptureService : Service() {
         current.bitmap?.recycle()
         current.bitmap = null
 
-        val (width, height, density) = screenMetrics()
-        val reader = newImageReader(width, height)
+        val size = screenMetrics()
+        val reader = newImageReader(size.width, size.height)
         current.reader = reader
-        current.display.resize(width, height, density)
+        current.display.resize(size.width, size.height, size.densityDpi)
         current.display.surface = reader.surface
         attachFrameListener(reader)
     }
@@ -161,17 +176,22 @@ class ScreenCaptureService : Service() {
         super.onDestroy()
     }
 
+    /** The capture size in pixels plus the display density the projection must be created with. */
+    private data class CaptureSize(val width: Int, val height: Int, val densityDpi: Int)
+
     private fun startForegroundWithNotification() {
-        val channelId = "screen_capture_channel"
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(
             NotificationChannel(
-                channelId, "Screen Capture", NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID,
+                getString(R.string.capture_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
             )
         )
         val notification =
-            NotificationCompat.Builder(this, channelId).setContentTitle("Fisch Droid")
-                .setContentText("Capturing screen for automation")
+            NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.capture_notification_text))
                 .setSmallIcon(R.drawable.ic_launcher_monochrome).build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -196,10 +216,10 @@ class ScreenCaptureService : Service() {
         current.bitmap?.recycle()
     }
 
-    private fun screenMetrics(): Triple<Int, Int, Int> {
+    private fun screenMetrics(): CaptureSize {
         val metrics = WindowMetricsCalculator.getOrCreate().computeMaximumWindowMetrics(this)
         val bounds = metrics.bounds
-        return Triple(bounds.width(), bounds.height(), (metrics.density * 160).toInt())
+        return CaptureSize(bounds.width(), bounds.height(), resources.displayMetrics.densityDpi)
     }
 
     private fun newImageReader(width: Int, height: Int): ImageReader =
@@ -224,7 +244,6 @@ class ScreenCaptureService : Service() {
         val bufferWidth = maxOf(image.width, (plane.rowStride + pixelStride - 1) / pixelStride)
         val bufferHeight = image.height
         val frameWidth = image.width
-        val frameHeight = image.height
 
         serviceScope.launch {
             try {
@@ -235,9 +254,8 @@ class ScreenCaptureService : Service() {
 
                 plane.buffer.rewind()
                 frameBitmap.copyPixelsFromBuffer(plane.buffer)
-                image.close()
 
-                Orchestrator.processFrame(frameBitmap, frameWidth, frameHeight)
+                Orchestrator.processFrame(frameBitmap, frameWidth, bufferHeight)
             } finally {
                 runCatching { image.close() }
                 isProcessingFrame = false

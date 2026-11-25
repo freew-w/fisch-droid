@@ -2,7 +2,6 @@ package io.github.freew_w.fischdroid.detection
 
 import android.graphics.Bitmap
 import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -51,16 +50,9 @@ class CoinsDetector : CoinsAnalyzer {
         // Measured centres: x 0.983-0.985w, y 0.921-0.963h.
         const val MIN_CENTRE_X_FRACTION = 0.93f
         const val MIN_CENTRE_Y_FRACTION = 0.88f
-        const val TARGET_CENTRE_X_FRACTION = 0.985f
-        const val TARGET_CENTRE_Y_FRACTION = 0.94f
-        const val TARGET_PAIR_ASPECT = 1.10f
 
         // Ignores anti-aliased specks that survive the color tolerance.
         const val MIN_COMPONENT_AREA = 6
-
-        // The committed C$ crops are 51x42 and 51x46; anything this small is scanned whole.
-        const val MIN_FRAME_WIDTH = 320
-        const val MIN_FRAME_HEIGHT = 240
     }
 
     private class Component {
@@ -86,9 +78,8 @@ class CoinsDetector : CoinsAnalyzer {
     @Synchronized
     override fun isVisible(bitmap: Bitmap, width: Int, height: Int): Boolean {
         if (height >= width) return false
-        val frame = isFullFrame(width, height)
-        val roiX = roiStart(width, frame)
-        val roiY = roiStart(height, frame)
+        val roiX = (width * ROI_FRACTION).toInt()
+        val roiY = (height * ROI_FRACTION).toInt()
         val roiW = width - roiX
         val roiH = height - roiY
         if (roiW <= 0 || roiH <= 0) return false
@@ -96,14 +87,8 @@ class CoinsDetector : CoinsAnalyzer {
         val size = roiW * roiH
         if (roiPixels.size < size) roiPixels = IntArray(size)
         bitmap.getPixels(roiPixels, 0, roiW, roiX, roiY, roiW, roiH)
-        return detect(roiPixels, roiW, 0, 0, roiX, roiY, roiW, roiH, width, height, frame) != null
+        return detect(roiPixels, roiW, roiH, roiX, roiY, width, height)
     }
-
-    private fun isFullFrame(width: Int, height: Int) =
-        width >= MIN_FRAME_WIDTH && height >= MIN_FRAME_HEIGHT
-
-    private fun roiStart(size: Int, frame: Boolean) =
-        if (frame) (size * ROI_FRACTION).toInt() else 0
 
     private fun isFill(pixel: Int): Boolean {
         val r = (pixel shr 16) and 0xFF
@@ -116,32 +101,29 @@ class CoinsDetector : CoinsAnalyzer {
 
     private fun aspect(width: Int, height: Int) = width.toFloat() / height
 
+    /**
+     * Scans the bottom-right [roiW]x[roiH] pixel block starting at ([offsetX], [offsetY]) in a
+     * [frameW]x[frameH] frame for a single C$ pair. Only the presence of a pair matters, so the
+     * first candidate that clears every ratio check wins.
+     */
     private fun detect(
         pixels: IntArray,
-        stride: Int,
-        sourceX: Int,
-        sourceY: Int,
-        offsetX: Int,
-        offsetY: Int,
         roiW: Int,
         roiH: Int,
+        offsetX: Int,
+        offsetY: Int,
         frameW: Int,
         frameH: Int,
-        frame: Boolean,
-    ): Indicator? {
+    ): Boolean {
         val size = roiW * roiH
         if (mask.size < size) {
             mask = BooleanArray(size)
             queue = IntArray(size)
         }
-        for (y in 0 until roiH) {
-            val src = (sourceY + y) * stride + sourceX
-            val dst = y * roiW
-            for (x in 0 until roiW) mask[dst + x] = isFill(pixels[src + x])
-        }
+        for (i in 0 until size) mask[i] = isFill(pixels[i])
 
-        val minHeight = if (frame) max(1, (frameH * MIN_GLYPH_HEIGHT_FRACTION).toInt()) else 1
-        val maxHeight = if (frame) (frameH * MAX_GLYPH_HEIGHT_FRACTION).toInt() else frameH
+        val minHeight = max(1, (frameH * MIN_GLYPH_HEIGHT_FRACTION).toInt())
+        val maxHeight = (frameH * MAX_GLYPH_HEIGHT_FRACTION).toInt()
         componentCount = 0
         for (sy in 0 until roiH) {
             for (sx in 0 until roiW) {
@@ -199,7 +181,7 @@ class CoinsDetector : CoinsAnalyzer {
                 componentCount++
             }
         }
-        if (componentCount == 0) return null
+        if (componentCount == 0) return false
 
         if (order.size < componentCount) {
             order = IntArray(componentCount)
@@ -252,8 +234,6 @@ class CoinsDetector : CoinsAnalyzer {
             }
         }
 
-        var best: Indicator? = null
-        var bestScore = Double.MAX_VALUE
         for (g in 0 until groups) {
             val candidate: Indicator
             if (groupSize[g] == 1) {
@@ -297,22 +277,11 @@ class CoinsDetector : CoinsAnalyzer {
 
             val centreX = (candidate.left + candidate.right) / 2.0
             val centreY = (candidate.top + candidate.bottom) / 2.0
-            if (frame) {
-                if (centreX < frameW * MIN_CENTRE_X_FRACTION) continue
-                if (centreY < frameH * MIN_CENTRE_Y_FRACTION) continue
-            }
+            if (centreX < frameW * MIN_CENTRE_X_FRACTION) continue
+            if (centreY < frameH * MIN_CENTRE_Y_FRACTION) continue
 
-            val pairAspect = aspect(candidate.right - candidate.left + 1, glyphHeight)
-            val score = abs(pairAspect - TARGET_PAIR_ASPECT) * 1000 +
-                    hypot(
-                        centreX - frameW * TARGET_CENTRE_X_FRACTION,
-                        centreY - frameH * TARGET_CENTRE_Y_FRACTION,
-                    )
-            if (score < bestScore) {
-                bestScore = score
-                best = candidate
-            }
+            return true
         }
-        return best
+        return false
     }
 }

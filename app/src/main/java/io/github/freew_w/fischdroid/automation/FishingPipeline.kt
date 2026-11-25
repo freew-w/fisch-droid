@@ -32,8 +32,13 @@ class FishingPipeline(
     private companion object {
         const val CAST_AFTER_MS = 1000L
         const val CAST_DURATION_MS = 500L
+
+        /**
+         * How often a shake sighting is re-scanned, and so how often one is tapped: a detected
+         * button is cached and re-reported on every frame until the next scan, so the tap needs the
+         * same throttle to fire once per sighting instead of once per frame.
+         */
         const val SHAKE_SCAN_INTERVAL_MS = 100L
-        const val SHAKE_TAP_INTERVAL_MS = 100L
         const val SHAKE_TAP_DURATION_MS = 40L
     }
 
@@ -161,7 +166,7 @@ class FishingPipeline(
             // Preserve the old cast cadence: a shake detection also delays the next cast.
             lastInteractionMs = maxOf(lastInteractionMs, nowMs)
             hud.showShake(button)
-            if (nowMs - lastShakeTapMs >= SHAKE_TAP_INTERVAL_MS) {
+            if (nowMs - lastShakeTapMs >= SHAKE_SCAN_INTERVAL_MS) {
                 lastShakeTapMs = nowMs
                 gestures.press(
                     button.centerX,
