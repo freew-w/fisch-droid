@@ -4,16 +4,20 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -21,9 +25,11 @@ import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.services.ScreenCaptureService
@@ -99,8 +105,30 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            // Padding the root (not the scroll view) because the app-bar behavior shrinks the
+            // scroll view to the padded parent, which keeps its reported height equal to the
+            // visible viewport and therefore keeps requestRectangleOnScreen() accurate.
+            val bottom = maxOf(systemBars.bottom, ime.bottom)
+            if (v.paddingBottom != bottom) {
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottom)
+                // Shrinking the viewport for the keyboard is a layout change, not a scroll, so the
+                // edited field has to be brought into view explicitly.
+                if (ime.bottom > systemBars.bottom) revealFocusedField()
+            }
             insets
+        }
+
+        // Back dismisses the editor before it leaves the screen: the first press only drops the
+        // field's focus, a second one exits.
+        onBackPressedDispatcher.addCallback(this) {
+            val focused = currentFocus as? EditText
+            if (focused == null) {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            } else {
+                focused.clearFocus()
+            }
         }
 
         findViewById<MaterialToolbar>(R.id.toolbar).setOnMenuItemClickListener { item ->
@@ -423,6 +451,46 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
+     * Any touch that does not land on the focused field drops its focus, so a tap on a background,
+     * another card, a button or the toolbar commits the edit through [bindConfigField]'s save path.
+     * A drag counts as well, so scrolling the page while editing dismisses the keyboard. Runs
+     * before dispatch so the touched view still receives its own events.
+     */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val focused = currentFocus as? EditText
+            if (focused != null && !containsScreenPoint(focused, event.rawX, event.rawY)) {
+                focused.clearFocus()
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun containsScreenPoint(view: View, rawX: Float, rawY: Float): Boolean {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return rawX >= location[0] && rawX < location[0] + view.width &&
+                rawY >= location[1] && rawY < location[1] + view.height
+    }
+
+    /**
+     * Scrolls the edited field (with its floating hint) above the keyboard. It stays a no-op when
+     * the field is already fully visible.
+     */
+    private fun revealFocusedField(field: View? = currentFocus) {
+        val focused = field ?: return
+        val target = (focused.parent as? View)?.takeIf { it is TextInputLayout } ?: focused
+        findViewById<View>(R.id.scroll_main).doOnLayout {
+            // After the IME padding is laid out, otherwise the viewport height is still the old one.
+            it.post {
+                val rect = Rect(0, 0, target.width, target.height)
+                rect.bottom += resources.getDimensionPixelSize(R.dimen.space_l)
+                target.requestRectangleOnScreen(rect, true)
+            }
+        }
+    }
+
+    /**
      * Shows [get]'s current value and writes a parsed value back when the field loses focus.
      * Invalid or empty input leaves the stored value untouched and restores the field text.
      */
@@ -439,6 +507,9 @@ class MainActivity : AppCompatActivity() {
         view.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
             if (hasFocus) {
                 view.selectAll()
+                // The keyboard may already be up when switching fields, in which case no inset
+                // change fires to do this.
+                revealFocusedField(view)
                 return@OnFocusChangeListener
             }
 
@@ -452,6 +523,16 @@ class MainActivity : AppCompatActivity() {
                 set(value)
             }
             view.setText(get().toString())
+        }
+        // The IME's Done key only hides the keyboard and keeps focus, so drop focus explicitly to
+        // run the same save path above.
+        view.setOnEditorActionListener { v, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                v.clearFocus()
+                true
+            } else {
+                false
+            }
         }
     }
 }

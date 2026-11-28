@@ -22,6 +22,7 @@
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_main"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
@@ -554,7 +555,7 @@
                             android:id="@+id/et_rod_control"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:imeOptions="actionNext"
+                            android:imeOptions="actionDone"
                             android:inputType="numberDecimal|numberSigned"
                             android:maxLines="1" />
                     </com.google.android.material.textfield.TextInputLayout>
@@ -577,7 +578,7 @@
                                 android:id="@+id/et_position_gain"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:imeOptions="actionNext"
+                                android:imeOptions="actionDone"
                                 android:inputType="numberDecimal"
                                 android:maxLines="1" />
                         </com.google.android.material.textfield.TextInputLayout>
@@ -594,7 +595,7 @@
                                 android:id="@+id/et_velocity_gain"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:imeOptions="actionNext"
+                                android:imeOptions="actionDone"
                                 android:inputType="numberDecimal"
                                 android:maxLines="1" />
                         </com.google.android.material.textfield.TextInputLayout>
