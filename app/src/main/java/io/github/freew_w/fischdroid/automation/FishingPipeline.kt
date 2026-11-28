@@ -38,7 +38,7 @@ class FishingPipeline(
          * button is cached and re-reported on every frame until the next scan, so the tap needs the
          * same throttle to fire once per sighting instead of once per frame.
          */
-        const val SHAKE_SCAN_INTERVAL_MS = 100L
+        const val SHAKE_SCAN_INTERVAL_MS = 50L
         const val SHAKE_TAP_DURATION_MS = 40L
     }
 
