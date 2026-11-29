@@ -14,8 +14,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
@@ -24,6 +22,7 @@ import com.google.android.material.snackbar.Snackbar
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
+import io.github.freew_w.fischdroid.ui.padBySystemBars
 
 /**
  * Full-screen pixel picker used by the first-run wizard and from the main screen.
@@ -93,13 +92,7 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         enableEdgeToEdge()
         setContentView(R.layout.activity_setup)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.setup_root)) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
+        findViewById<View>(R.id.setup_root).padBySystemBars()
 
         field = readField(intent) ?: run {
             finish()

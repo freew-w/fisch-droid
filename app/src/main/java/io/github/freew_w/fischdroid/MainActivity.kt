@@ -22,8 +22,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
@@ -37,6 +35,7 @@ import io.github.freew_w.fischdroid.setup.SetupActivity
 import io.github.freew_w.fischdroid.setup.SetupField
 import io.github.freew_w.fischdroid.setup.SetupWizardActivity
 import io.github.freew_w.fischdroid.setup.toHexColor
+import io.github.freew_w.fischdroid.ui.padBySystemBars
 
 class MainActivity : AppCompatActivity() {
     /** Setup stages shown by the hero card, in the order the user has to satisfy them. */
@@ -102,20 +101,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            // Padding the root (not the scroll view) because the app-bar behavior shrinks the
-            // scroll view to the padded parent, which keeps its reported height equal to the
-            // visible viewport and therefore keeps requestRectangleOnScreen() accurate.
-            val bottom = maxOf(systemBars.bottom, ime.bottom)
-            if (v.paddingBottom != bottom) {
-                v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottom)
-                // Shrinking the viewport for the keyboard is a layout change, not a scroll, so the
-                // edited field has to be brought into view explicitly.
-                if (ime.bottom > systemBars.bottom) revealFocusedField()
-            }
-            insets
+        findViewById<View>(R.id.main).padBySystemBars { keyboardOpen ->
+            // Shrinking the viewport for the keyboard is a layout change, not a scroll, so the
+            // edited field has to be brought into view explicitly.
+            if (keyboardOpen) revealFocusedField()
         }
 
         // Back dismisses the editor before it leaves the screen: the first press only drops the

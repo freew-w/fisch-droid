@@ -7,8 +7,6 @@ import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
@@ -16,6 +14,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
+import io.github.freew_w.fischdroid.ui.padBySystemBars
 
 /**
  * First-run, four-step setup. Writes the picked values to [Config]; setup counts as complete once
@@ -96,13 +95,7 @@ class SetupWizardActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_setup_wizard)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.wizard_root)) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
+        findViewById<View>(R.id.wizard_root).padBySystemBars()
 
         progress = findViewById(R.id.wizard_progress)
         stepLabel = findViewById(R.id.tv_step_label)
