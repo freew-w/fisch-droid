@@ -1,0 +1,61 @@
+# Fisch Droid
+
+An Android macro that plays the **Fisch** fishing minigame for you: it captures the screen, finds
+the fish and the catch bar, and drives the rod with accessibility gestures. Not affiliated with
+Fisch or its developers — use at your own risk (see [Disclaimer](#disclaimer)).
+
+## What it does
+
+- Casts at the frame centre once per second, and taps the shake prompt instead when it appears.
+- Never taps the open-inventory triangle, so the inventory does not swallow casts.
+- Fights the fish with a PD controller holding the rod; `kp`, `kd` and the switch band are tunable.
+- Draws what it sees on an overlay, toggled by a floating bubble that appears once capture starts.
+
+## Requirements
+
+- Android 8.0+ (API 26), landscape.
+- The **accessibility service** enabled — capture is refused without it.
+- **Screen capture** consent (MediaProjection, per session); notifications on Android 13+.
+
+## Install
+
+1. Download `app-release.apk` from [Releases](../../releases) and install it (allow unknown apps).
+2. Launch the app and finish the wizard: enable accessibility, pick the **track region** (fish +
+   catch bar strip) and the **blocked region** (open-inventory triangle), sample the fish colour.
+3. Start capture on the main screen, accept the MediaProjection prompt, then start the macro.
+
+Regions are pixel calibration for one landscape screen — re-pick them on a device with a different
+resolution or UI scale. The fish-colour and shake detectors need no calibration.
+
+## Build
+
+```bash
+./gradlew :app:assembleDebug      # needs Android SDK 37 + JDK 25, sdk.dir in local.properties
+./gradlew :app:testDebugUnitTest
+```
+
+Release builds are signed when a gitignored `keystore.properties` exists at the repo root:
+
+```properties
+storeFile=/absolute/path/release.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+`./gradlew :app:assembleRelease` then writes a signed `app/build/outputs/apk/release/app-release.apk`;
+without the file the release build is simply unsigned and debug builds are unaffected.
+
+## Docs
+
+`AGENTS.md` (layout, runtime wiring, invariants), `docs/detection.md` (detector thresholds),
+`DESIGN.md` (Material 3 baseline).
+
+## Disclaimer
+
+Automating gameplay may violate the game's terms of service and can get an account banned; that is
+your decision and your risk. No warranty, no affiliation with the game's developers.
+
+## License
+
+[MIT](LICENSE)
