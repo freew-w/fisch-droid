@@ -111,7 +111,12 @@ theme attributes, not ad-hoc colors.
   until capture starts.
 - The accessibility service must be enabled manually before overlays or gestures work.
 - R8 keep rules go in `app/src/main/keepRules/*.keep` (AGP 9 location), not `proguard-rules.pro`.
-  Release R8 optimization is scoped to `androidx.**`, `kotlin.**`, `kotlinx.**`.
+  Release R8 optimization runs over everything (`optimization { enable = true }`); do **not** add a
+  `packageScope`, e.g. `setOf("androidx.**", "kotlin.**", "kotlinx.**")`. A scoped build installs but
+  dies before the first screen with
+  `java.lang.IllegalAccessError: Class kotlin.collections.d extended by class y6 is inaccessible`
+  (R8 repackages the scoped classes to the default package but still narrows the superclass access to
+  package-private), and only a device run shows it — lint, unit tests and `assembleRelease` all pass.
 
 ## Tests and debugging
 
