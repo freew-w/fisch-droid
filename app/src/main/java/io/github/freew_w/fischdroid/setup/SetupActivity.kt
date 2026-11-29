@@ -244,17 +244,8 @@ class SetupActivity : AppCompatActivity(), PixelPickerView.OnCursorChangedListen
         }
 
         val regionStep = field.type == SetupFieldType.REGION && regionFirst != null
-        val stepText = when (field.type) {
-            SetupFieldType.REGION -> if (regionStep) {
-                getString(R.string.setup_region_bottom_right_step)
-            } else {
-                getString(R.string.setup_region_top_left_step)
-            }
 
-            SetupFieldType.COLOR -> getString(R.string.setup_color_step)
-        }
-
-        fieldLabel.text = getString(R.string.setup_field_label, field.label, stepText)
+        fieldLabel.text = field.label
         fieldValue.text = when {
             regionStep -> regionFirst?.let {
                 getString(R.string.setup_value_top_left, it.x, it.y)

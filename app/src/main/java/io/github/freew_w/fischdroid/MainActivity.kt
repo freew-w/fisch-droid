@@ -21,7 +21,6 @@ import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -331,10 +330,7 @@ class MainActivity : AppCompatActivity() {
         val titleRes: Int
         val bodyRes: Int
         val cardColor: Int
-        val badgeColor: Int
-        val badgeIconColor: Int
         val textColor: Int
-        val iconRes: Int
         when (stage) {
             HeroStage.ACCESSIBILITY -> {
                 titleRes = R.string.home_hero_accessibility_title
@@ -344,42 +340,27 @@ class MainActivity : AppCompatActivity() {
                     R.string.home_hero_accessibility_body
                 }
                 cardColor = R.color.md_error_container
-                badgeColor = R.color.md_error
-                badgeIconColor = R.color.md_on_error
                 textColor = R.color.md_on_error_container
-                iconRes = R.drawable.ic_android
             }
 
             HeroStage.CAPTURE -> {
                 titleRes = R.string.home_hero_capture_title
                 bodyRes = R.string.home_hero_capture_body
                 cardColor = R.color.md_tertiary_container
-                badgeColor = R.color.md_tertiary
-                badgeIconColor = R.color.md_on_tertiary
                 textColor = R.color.md_on_tertiary_container
-                iconRes = R.drawable.ic_play
             }
 
             HeroStage.READY -> {
                 titleRes = R.string.home_hero_title
                 bodyRes = R.string.home_hero_body
                 cardColor = R.color.md_primary_container
-                badgeColor = R.color.md_primary
-                badgeIconColor = R.color.md_on_primary
                 textColor = R.color.md_on_primary_container
-                iconRes = R.drawable.ic_fish
             }
         }
 
         findViewById<MaterialCardView>(R.id.card_hero).setCardBackgroundColor(
             ContextCompat.getColor(this, cardColor)
         )
-        val badge = findViewById<AppCompatImageView>(R.id.hero_badge)
-        badge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, badgeColor))
-        badge.imageTintList =
-            ColorStateList.valueOf(ContextCompat.getColor(this, badgeIconColor))
-        badge.setImageResource(iconRes)
-
         val resolvedTextColor = ContextCompat.getColor(this, textColor)
         findViewById<TextView>(R.id.tv_hero_title).apply {
             setText(titleRes)

@@ -47,7 +47,6 @@ class SetupWizardActivity : AppCompatActivity() {
     private lateinit var blockedError: TextView
     private lateinit var regionStatus: TextView
     private lateinit var regionError: TextView
-    private lateinit var colorStatus: TextView
     private lateinit var colorSwatch: View
     private lateinit var colorHex: TextView
 
@@ -89,7 +88,7 @@ class SetupWizardActivity : AppCompatActivity() {
         val values = SetupActivity.results(result.data) ?: return@registerForActivityResult
         if (!values.containsKey(SetupActivity.FIELD_ID_FISH_COLOR)) return@registerForActivityResult
         selectedColor = values.getInt(SetupActivity.FIELD_ID_FISH_COLOR)
-        updateColorUi(picked = true)
+        updateColorUi()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,7 +116,6 @@ class SetupWizardActivity : AppCompatActivity() {
         blockedError = findViewById(R.id.tv_wizard_blocked_error)
         regionStatus = findViewById(R.id.tv_wizard_region_status)
         regionError = findViewById(R.id.tv_wizard_region_error)
-        colorStatus = findViewById(R.id.tv_wizard_color_status)
         colorSwatch = findViewById(R.id.wizard_color_swatch)
         colorHex = findViewById(R.id.tv_wizard_color_hex)
 
@@ -129,7 +127,7 @@ class SetupWizardActivity : AppCompatActivity() {
 
         trackRegion = Config.trackRegion
         updateTrackUi(picked = false)
-        updateColorUi(picked = false)
+        updateColorUi()
 
         val toolbar = findViewById<MaterialToolbar>(R.id.wizard_toolbar)
         toolbar.setNavigationOnClickListener { finish() }
@@ -206,14 +204,9 @@ class SetupWizardActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateColorUi(picked: Boolean) {
+    private fun updateColorUi() {
         colorHex.text = selectedColor.toHexColor()
         colorSwatch.backgroundTintList = ColorStateList.valueOf(selectedColor)
-        colorStatus.text = if (picked) {
-            getString(R.string.wizard_color_picked, selectedColor.toHexColor())
-        } else {
-            getString(R.string.wizard_color_status, selectedColor.toHexColor())
-        }
     }
 
     private fun updateBlockedUi() {

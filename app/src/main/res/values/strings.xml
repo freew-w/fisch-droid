@@ -22,30 +22,25 @@
     <!-- Main screen -->
     <string name="home_hero_title">Ready to fish</string>
     <string name="home_hero_body">Fisch Droid watches the screen, casts, and fights the fish for you.</string>
-    <string name="home_hero_icon_desc">Fish</string>
     <string name="home_hero_accessibility_title">Accessibility needed</string>
-    <string name="home_hero_accessibility_body">Enable the accessibility service so Droid can tap for you.</string>
-    <string name="home_hero_accessibility_body_capturing">Screen capture is running, but Droid cannot tap until the accessibility service is enabled.</string>
+    <string name="home_hero_accessibility_body">Enable the accessibility service so Fisch Droid can tap for you.</string>
+    <string name="home_hero_accessibility_body_capturing">Screen capture is running, but Fisch Droid cannot tap until the accessibility service is enabled.</string>
     <string name="home_hero_capture_title">Capture ready to start</string>
-    <string name="home_hero_capture_body">Accessibility is on. Start screen capture so Droid can see the game.</string>
+    <string name="home_hero_capture_body">Accessibility is on. Start screen capture so Fisch Droid can see the game.</string>
     <string name="capture_requires_accessibility">Enable the accessibility service before starting capture</string>
     <string name="section_automation_title">Automation</string>
     <string name="section_automation_body">Accessibility gestures and screen capture</string>
     <string name="section_track_title">Track region</string>
     <string name="section_track_body">The strip that holds the fish and the catch bar</string>
-    <string name="track_region_label">Track region</string>
     <string name="track_region_value">%1$d, %2$d · %3$d×%4$d</string>
     <string name="section_blocked_title">Blocked region</string>
     <string name="section_blocked_body">Never tapped: the open-inventory triangle and its “Touch To Open” label</string>
-    <string name="blocked_region_icon_desc">Blocked region</string>
-    <string name="blocked_region_label">Open-inventory region</string>
     <string name="blocked_region_value">%1$d, %2$d · %3$d×%4$d</string>
     <string name="pick_region">Pick</string>
     <string name="pick_region_desc">Pick region from image</string>
     <string name="section_color_title">Fish line color</string>
     <string name="section_color_body">Pixel color used to find the fish on the track</string>
     <string name="sample_fish_color">Sample from image</string>
-    <string name="fish_color_sampled">Sampled from your screenshot</string>
     <string name="section_rod_title">Rod control</string>
     <string name="section_rod_body">Fine-tune the catch minigame controller</string>
     <string name="config_autosave_hint">Changes save automatically when you leave a field.</string>
@@ -53,9 +48,6 @@
     <string name="setup_wizard_title">Setup</string>
     <string name="github">GitHub</string>
     <string name="color_swatch_desc">Selected fish line color</string>
-    <string name="fish_line_icon_desc">Fish line</string>
-    <string name="rod_icon_desc">Fishing rod</string>
-    <string name="android_icon_desc">Android</string>
     <string name="close">Close</string>
     <string name="action_back">Back</string>
     <string name="action_next">Next</string>
@@ -69,9 +61,9 @@
     <string name="wizard_bullet_blocked">Mark the open-inventory button as a blocked region.</string>
     <string name="wizard_bullet_region">Pick the track that contains the fish and catch bar.</string>
     <string name="wizard_bullet_color">Sample the fish line color from a screenshot.</string>
-    <string name="wizard_bullet_access">Enable accessibility so Droid can tap for you.</string>
+    <string name="wizard_bullet_access">Enable accessibility so Fisch Droid can tap for you.</string>
     <string name="wizard_blocked_title">Blocked region</string>
-    <string name="wizard_blocked_body">The triangle above the hotbar (and the “Touch To Open” text under it) opens your inventory. Its tappable area is larger than it looks, so a shake tap that lands near it opens the inventory and every cast afterwards is swallowed. Pick a region that covers the whole triangle and the text, with about 100 px of horizontal margin on both sides: Fisch Droid never taps inside it. Turn the in-game cast button off — Fisch Droid always taps the middle of the screen, so it never needs that button.</string>
+    <string name="wizard_blocked_body">The triangle above the hotbar (and its “Touch To Open” label) opens your inventory — a stray tap there swallows every cast, so pick a region that covers it with about 100 px of margin on both sides. Also turn the in-game cast button off: Fisch Droid taps the middle of the screen.</string>
     <string name="wizard_blocked_invalid">Pick the region that covers the open-inventory button</string>
     <string name="wizard_region_title">Track region</string>
     <string name="wizard_region_body">Choose the strip near the bottom of the game that holds the fish and the catch bar. Pick it from a screenshot.</string>
@@ -80,8 +72,6 @@
     <string name="wizard_region_invalid">Pick the track region from an image first</string>
     <string name="wizard_color_title">Fish line color</string>
     <string name="wizard_color_body">Sample the exact color of the fish marker. A precise color keeps other bright pixels from being mistaken for the fish.</string>
-    <string name="wizard_color_status">Current color: %1$s</string>
-    <string name="wizard_color_picked">Color picked: %1$s</string>
     <string name="wizard_pick_color">Sample color from image</string>
 
     <!-- Full-screen setup widget -->
@@ -89,13 +79,9 @@
     <string name="setup_field_region">Track region</string>
     <string name="setup_field_color">Fish line color</string>
     <string name="setup_field_blocked_region">Blocked region</string>
-    <string name="setup_field_label">%1$s · %2$s</string>
     <string name="setup_all_set">Setup complete</string>
     <string name="setup_ready_to_save">Every value is set. Save to return to the previous screen.</string>
     <string name="setup_value_top_left">Top-left x %1$d · y %2$d</string>
-    <string name="setup_region_top_left_step">Top-left corner · step 1 of 2</string>
-    <string name="setup_region_bottom_right_step">Bottom-right corner · step 2 of 2</string>
-    <string name="setup_color_step">Color sample · step 1 of 1</string>
     <string name="setup_value_region">x %1$d · y %2$d · %3$d × %4$d</string>
     <string name="setup_value_unset">Not set yet</string>
     <string name="setup_hint_region_first">Move the cursor to the top-left corner of the track, then confirm.</string>
@@ -111,19 +97,16 @@
     <string name="setup_cursor">Cursor %1$d, %2$d</string>
     <string name="setup_cursor_empty">No pixel selected</string>
     <string name="setup_cursor_color">Pixel %1$s</string>
-    <string name="setup_empty_title">Load a screenshot</string>
     <string name="setup_empty_body">Pick a game screenshot, then zoom in to aim pixel-perfect.</string>
     <string name="setup_load_image">Load image</string>
     <string name="setup_load_failed">Couldn\'t load that image</string>
     <string name="setup_no_image">Load an image first</string>
-    <string name="setup_zoom_hint">Pinch or use + / − to zoom · drag to pan · tap to place the cursor</string>
+    <string name="setup_zoom_hint">Pinch to zoom · drag to pan · tap to place the cursor</string>
     <string name="setup_nudge_up">Nudge up one pixel</string>
     <string name="setup_nudge_down">Nudge down one pixel</string>
     <string name="setup_nudge_left">Nudge left one pixel</string>
     <string name="setup_nudge_right">Nudge right one pixel</string>
-    <string name="setup_nudge_label">1 px</string>
     <string name="setup_zoom_in">Zoom in</string>
     <string name="setup_zoom_out">Zoom out</string>
-    <string name="setup_zoom_label">Zoom</string>
     <string name="setup_fit">Zoom to fit</string>
 </resources>

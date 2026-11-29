@@ -9,10 +9,11 @@
     <dimen name="space_xxl">32dp</dimen>
 
     <dimen name="screen_padding">16dp</dimen>
+    <!-- Longest readable content column; wider screens center it instead of stretching lines. -->
+    <dimen name="content_max">720dp</dimen>
     <dimen name="card_gap">16dp</dimen>
     <dimen name="card_padding">20dp</dimen>
-    <dimen name="icon_badge">44dp</dimen>
-    <dimen name="icon_badge_large">104dp</dimen>
+    <dimen name="nudge_dot">8dp</dimen>
     <dimen name="color_swatch">48dp</dimen>
     <dimen name="color_swatch_small">20dp</dimen>
     <dimen name="nudge_button">48dp</dimen>
