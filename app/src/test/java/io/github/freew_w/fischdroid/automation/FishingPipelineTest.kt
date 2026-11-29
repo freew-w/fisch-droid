@@ -79,10 +79,10 @@ class FishingPipelineTest {
         assertEquals(40L, gestures.presses[0].third)
         assertEquals(false, hud.shakeBlocked)
 
-        pipeline.step(frame(shakeButton = button), settings, 2_050L)
-        assertEquals("taps are throttled to the 100 ms scan interval", 1, gestures.presses.size)
+        pipeline.step(frame(shakeButton = button), settings, 2_020L)
+        assertEquals("taps are throttled to the 50 ms scan interval", 1, gestures.presses.size)
 
-        pipeline.step(frame(shakeButton = button), settings, 2_100L)
+        pipeline.step(frame(shakeButton = button), settings, 2_050L)
         assertEquals(2, gestures.presses.size)
 
         pipeline.step(frame(), settings, 2_200L)
