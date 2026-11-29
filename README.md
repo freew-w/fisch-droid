@@ -2,7 +2,7 @@
 
 An Android macro that plays the **Fisch** fishing minigame for you: it captures the screen, finds
 the fish and the catch bar, and drives the rod with accessibility gestures. Not affiliated with
-Fisch or its developers — use at your own risk (see [Disclaimer](#disclaimer)).
+Fisch or its developers (see [Disclaimer](#disclaimer)).
 
 ## What it does
 
@@ -19,12 +19,13 @@ Fisch or its developers — use at your own risk (see [Disclaimer](#disclaimer))
 
 ## Install
 
-1. Download `app-release.apk` from [Releases](../../releases) and install it (allow unknown apps).
+1. Download `fisch-droid-<version>.apk` from [Releases](../../releases) and install it (allow
+   unknown apps).
 2. Launch the app and finish the wizard: enable accessibility, pick the **track region** (fish +
    catch bar strip) and the **blocked region** (open-inventory triangle), sample the fish colour.
 3. Start capture on the main screen, accept the MediaProjection prompt, then start the macro.
 
-Regions are pixel calibration for one landscape screen — re-pick them on a device with a different
+Regions are a pixel calibration of one landscape screen — re-pick them on a device with a different
 resolution or UI scale. The fish-colour and shake detectors need no calibration.
 
 ## Build
@@ -43,8 +44,9 @@ keyAlias=…
 keyPassword=…
 ```
 
-`./gradlew :app:assembleRelease` then writes a signed `app/build/outputs/apk/release/app-release.apk`;
-without the file the release build is simply unsigned and debug builds are unaffected.
+`./gradlew :app:assembleRelease` then writes a signed
+`app/build/outputs/apk/release/app-release.apk`. Without that file the release build is unsigned;
+debug builds are unaffected either way.
 
 ## Docs
 
@@ -53,8 +55,12 @@ without the file the release build is simply unsigned and debug builds are unaff
 
 ## Disclaimer
 
-Automating gameplay may violate the game's terms of service and can get an account banned; that is
-your decision and your risk. No warranty, no affiliation with the game's developers.
+The macro only reads the screen and sends touches; it never reads or writes game memory. Running it
+is therefore not what gets you banned; publishing or widely sharing it is. Use it if you like, but
+keep it to yourself.
+
+No affiliation with, endorsement by, or support from the game's developers, and no warranty of any
+kind.
 
 ## License
 
