@@ -140,8 +140,8 @@ class SetupWizardActivity : AppCompatActivity() {
         nextButton.setOnClickListener {
             when (step) {
                 STEP_WELCOME -> showStep(STEP_BLOCKED)
-                STEP_BLOCKED -> if (validateBlocked()) showStep(STEP_REGION)
-                STEP_REGION -> if (validateTrackRegion()) showStep(STEP_COLOR)
+                STEP_BLOCKED -> if (validateRegion(blockedRegion, blockedError)) showStep(STEP_REGION)
+                STEP_REGION -> if (validateRegion(trackRegion, regionError)) showStep(STEP_COLOR)
                 else -> finishWizard()
             }
         }
@@ -227,9 +227,10 @@ class SetupWizardActivity : AppCompatActivity() {
         if (!blockedRegion.isEmpty) blockedError.isVisible = false
     }
 
-    private fun validateBlocked(): Boolean {
-        val valid = !blockedRegion.isEmpty
-        blockedError.isVisible = !valid
+    /** A picked region is valid once it covers any pixels; an empty one is still "not picked". */
+    private fun validateRegion(region: PixelRegion, error: TextView): Boolean {
+        val valid = !region.isEmpty
+        error.isVisible = !valid
         return valid
     }
 
@@ -254,19 +255,12 @@ class SetupWizardActivity : AppCompatActivity() {
         if (!trackRegion.isEmpty) regionError.isVisible = false
     }
 
-    /** The track region is picked with the setup widget, so it is valid once a region is stored. */
-    private fun validateTrackRegion(): Boolean {
-        val valid = !trackRegion.isEmpty
-        regionError.isVisible = !valid
-        return valid
-    }
-
     private fun finishWizard() {
-        if (!validateBlocked()) {
+        if (!validateRegion(blockedRegion, blockedError)) {
             showStep(STEP_BLOCKED)
             return
         }
-        if (!validateTrackRegion()) {
+        if (!validateRegion(trackRegion, regionError)) {
             showStep(STEP_REGION)
             return
         }
