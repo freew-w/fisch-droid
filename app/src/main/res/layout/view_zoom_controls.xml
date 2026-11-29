@@ -8,19 +8,19 @@
     android:orientation="vertical">
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_setup_zoom_out"
-        style="@style/Widget.FischDroid.NudgeButton"
-        android:layout_width="@dimen/nudge_button"
-        android:layout_height="@dimen/nudge_button"
-        android:contentDescription="@string/setup_zoom_out"
-        app:icon="@drawable/ic_zoom_out" />
-
-    <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_setup_zoom_in"
         style="@style/Widget.FischDroid.NudgeButton"
         android:layout_width="@dimen/nudge_button"
         android:layout_height="@dimen/nudge_button"
-        android:layout_marginTop="@dimen/space_m"
         android:contentDescription="@string/setup_zoom_in"
         app:icon="@drawable/ic_zoom_in" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_setup_zoom_out"
+        style="@style/Widget.FischDroid.NudgeButton"
+        android:layout_width="@dimen/nudge_button"
+        android:layout_height="@dimen/nudge_button"
+        android:layout_marginTop="@dimen/space_m"
+        android:contentDescription="@string/setup_zoom_out"
+        app:icon="@drawable/ic_zoom_out" />
 </LinearLayout>
