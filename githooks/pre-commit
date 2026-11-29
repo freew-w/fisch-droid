@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Reject staged files above 5000 tokens (bytes / 4 ~= 20 KB) so no source file grows past what an
+# agent can read in one pass. Split by feature instead of by line. Lockfiles, binaries, build
+# output and generated code are skipped: nobody reads them.
+set -u
+limit_bytes=20000
+failed=0
+list=$(mktemp)
+git diff --cached --name-only --diff-filter=ACM -z >"$list"
+
+while IFS= read -r -d '' file; do
+    case "$file" in
+        *.png | *.jpg | *.jpeg | *.webp | *.gif | *.ico | *.jar | *.jks | *.keystore | *.bin | *.so | *.zip) continue ;;
+        *.lock | *lock.json | *Lock.json | *.lockfile | *.min.js | *.min.css) continue ;;
+        */build/* | */generated/* | */intermediates/*) continue ;;
+    esac
+    [ -f "$file" ] || continue
+    size=$(wc -c <"$file")
+    if [ "$size" -gt "$limit_bytes" ]; then
+        echo "pre-commit: $file is $size bytes (~$((size / 4)) tokens), limit is 5000 tokens (~20 KB)." >&2
+        echo "  Split it by feature into smaller files, then commit again." >&2
+        failed=1
+    fi
+done <"$list"
+
+rm -f "$list"
+exit "$failed"
