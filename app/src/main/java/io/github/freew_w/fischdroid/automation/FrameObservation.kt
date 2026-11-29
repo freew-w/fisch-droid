@@ -18,4 +18,11 @@ data class FrameObservation(
     val fish: Fish? = null,
     val bar: Bar? = null,
     val shakeButton: ShakeButton? = null,
-)
+) {
+    /** The cast press and minigame hold point: the frame centre, never on a game control. */
+    val centerX: Int
+        get() = frameWidth / 2
+
+    val centerY: Int
+        get() = frameHeight / 2
+}

@@ -66,12 +66,9 @@ class FishingPipeline(
     fun start() {
         if (running) return
         running = true
-        controller.reset()
-        minigameDetector.reset()
+        resetTransientState()
         lastInteractionMs = 0L
-        lastShakeScanMs = 0L
         lastShakeTapMs = 0L
-        cachedShakeButton = null
         state = GameState.SEARCHING
     }
 
@@ -185,24 +182,26 @@ class FishingPipeline(
         }
     }
 
-    /** Casts from the frame centre, which is never on a game control. */
+    /** Drops everything tied to the phase that is ending: controller history and scan caches. */
+    private fun resetTransientState() {
+        controller.reset()
+        minigameDetector.reset()
+        cachedShakeButton = null
+        lastShakeScanMs = 0L
+    }
+
     private fun cast(observation: FrameObservation) =
-        gestures.press(observation.frameWidth / 2, observation.frameHeight / 2, CAST_DURATION_MS)
+        gestures.press(observation.centerX, observation.centerY, CAST_DURATION_MS)
 
     private fun enterMinigame(observation: FrameObservation, snapshot: Settings, nowMs: Long) {
         if (state != GameState.MINIGAME) {
             state = GameState.MINIGAME
-            controller.reset()
-            minigameDetector.reset()
-            cachedShakeButton = null
-            lastShakeScanMs = 0L
+            resetTransientState()
         }
 
         hud.showShake(null)
         hud.showMinigame(observation.fish, observation.bar)
 
-        val castX = observation.frameWidth / 2
-        val castY = observation.frameHeight / 2
         val fish = observation.fish
         val bar = observation.bar
         val hold = if (fish != null && bar != null) {
@@ -211,16 +210,13 @@ class FishingPipeline(
         } else {
             null
         }
-        gestures.setHolding(hold == true, castX, castY)
+        gestures.setHolding(hold == true, observation.centerX, observation.centerY)
     }
 
     private fun leaveMinigame(observation: FrameObservation, nowMs: Long) {
-        controller.reset()
-        minigameDetector.reset()
-        cachedShakeButton = null
-        lastShakeScanMs = 0L
+        resetTransientState()
         hud.showMinigame(null, null)
-        gestures.setHolding(false, observation.frameWidth / 2, observation.frameHeight / 2)
+        gestures.setHolding(false, observation.centerX, observation.centerY)
         // The closing screen of a won or lost minigame still owns the screen for a moment, so the
         // first cast waits the normal cadence from here instead of firing on the next frame.
         lastInteractionMs = nowMs
@@ -229,10 +225,7 @@ class FishingPipeline(
 
     private fun enterIdle() {
         if (state != GameState.IDLE) {
-            controller.reset()
-            minigameDetector.reset()
-            cachedShakeButton = null
-            lastShakeScanMs = 0L
+            resetTransientState()
             state = GameState.IDLE
             hud.clear()
         }
