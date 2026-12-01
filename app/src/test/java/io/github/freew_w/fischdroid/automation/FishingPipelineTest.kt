@@ -22,7 +22,7 @@ import org.junit.Test
 class FishingPipelineTest {
     private val settings = Settings(
         track = TrackGeometry(x = 0, y = 0, width = 1000, height = 100, rodControl = 0f),
-        control = ControlTuning(positionGain = 4f, velocityGain = 3.2f, switchBand = 50f),
+        control = ControlTuning(positionGain = 4f, velocityGain = 3.2f),
         blockedRegion = PixelRegion(
             x = BLOCKED_X,
             y = BLOCKED_Y,

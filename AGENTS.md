@@ -89,7 +89,7 @@ theme attributes, not ad-hoc colors.
   `Settings`, `Config` and `Config.snapshot()`; a new picked rectangle also needs a prefix constant
   and one `var` whose getter/setter go through `readRegion`/`writeRegion`, writing all four keys
   together. Coordinates are calibrated to one landscape screen: `track_*`, `rod_control`,
-  `position_gain`/`velocity_gain`/`switch_band`, `blocked_*`, `fish_color`, edited on the main screen
+  `position_gain`/`velocity_gain`, `blocked_*`, `fish_color`, edited on the main screen
   or in `setup/SetupActivity`. Recalibrate the `Config` defaults for another device; the C$ and shake
   detectors are calibration-free. The HUD's Y is `trackRegion.y + height / 2 - 150 px` in `TapService`.
 - `TapService.setHolding` holds via one continued accessibility stroke in 20 ms segments, alternating

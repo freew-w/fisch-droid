@@ -9,10 +9,10 @@ import io.github.freew_w.fischdroid.detection.Fish
  *
  *     u = POSITION_GAIN * error - VELOCITY_GAIN * relativeVelocity
  *
- * `u > 0` means "hold", `u < 0` means "release". A small switching band keeps the command from
- * chattering when the bar sits on the line. Positions come straight from the detector and
- * velocities are raw differences between consecutive detections; there is no motion model or
- * prediction.
+ * `u > 0` means "hold", `u < 0` means "release". There is no switching band: the sign of `u` alone
+ * decides, because adding hysteresis changes nothing observable in the game. Positions come
+ * straight from the detector and velocities are raw differences between consecutive detections;
+ * there is no motion model or prediction.
  *
  * The controller is stateful. Create one per automation session and call [reset] when the session
  * stops or the game leaves the minigame.
@@ -66,11 +66,7 @@ class BarController {
         val relativeVelocity = s.barV - s.fishV
         val control = tuning.positionGain * error - tuning.velocityGain * relativeVelocity
 
-        s.holding = if (s.holding) {
-            control > -tuning.switchBand
-        } else {
-            control > tuning.switchBand
-        }
+        s.holding = control > 0f
         return s.holding
     }
 }

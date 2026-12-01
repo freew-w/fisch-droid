@@ -45,8 +45,8 @@ Finds the fish marker and the control bar.
 u = positionGain * (fishX - barX) - velocityGain * (barV - fishV)
 ```
 
-- Defaults are 4.0 and 3.2; switch band 200.
-- Holds when `u > switchBand`, or when already holding and `u > -switchBand`.
+- Defaults are 4.0 and 3.2.
+- Holds when `u > 0`, releases otherwise; no switching band or hysteresis.
 - 3-sample warm-up; `reset()` on session and minigame transitions.
 - No bar smoothing, motion model, or prediction.
 

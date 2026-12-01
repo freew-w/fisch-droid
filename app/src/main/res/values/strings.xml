@@ -17,7 +17,6 @@
     <string name="rod_control_label">Rod control</string>
     <string name="position_gain_label">Position gain (kp)</string>
     <string name="velocity_gain_label">Velocity gain (kd)</string>
-    <string name="switch_band_label">Switch band</string>
 
     <!-- Main screen -->
     <string name="home_hero_title">Ready to fish</string>

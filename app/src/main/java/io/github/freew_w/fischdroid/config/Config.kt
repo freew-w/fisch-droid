@@ -23,7 +23,6 @@ object Config {
     private const val KEY_ROD_CONTROL = "rod_control"
     private const val KEY_POSITION_GAIN = "position_gain"
     private const val KEY_VELOCITY_GAIN = "velocity_gain"
-    private const val KEY_SWITCH_BAND = "switch_band"
     private const val KEY_FISH_COLOR = "fish_color"
     private const val KEY_LAST_IMAGE_URI = "last_image_uri"
 
@@ -50,10 +49,6 @@ object Config {
     var velocityGain: Float
         get() = prefs.getFloat(KEY_VELOCITY_GAIN, 3.2f)
         set(value) = prefs.edit { putFloat(KEY_VELOCITY_GAIN, value) }
-
-    var switchBand: Float
-        get() = prefs.getFloat(KEY_SWITCH_BAND, 200f)
-        set(value) = prefs.edit { putFloat(KEY_SWITCH_BAND, value) }
 
     /**
      * Reads the region stored under `<prefix>_x`, `_y`, `_w` and `_h`. An unpicked region reads as
@@ -105,7 +100,7 @@ object Config {
         val track = trackRegion
         return Settings(
             track = TrackGeometry(track.x, track.y, track.width, track.height, rodControl),
-            control = ControlTuning(positionGain, velocityGain, switchBand),
+            control = ControlTuning(positionGain, velocityGain),
             blockedRegion = blockedRegion,
             fishColor = fishColor,
         )

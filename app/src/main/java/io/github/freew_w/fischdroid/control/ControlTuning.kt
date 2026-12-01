@@ -7,5 +7,4 @@ package io.github.freew_w.fischdroid.control
 data class ControlTuning(
     val positionGain: Float,
     val velocityGain: Float,
-    val switchBand: Float,
 )

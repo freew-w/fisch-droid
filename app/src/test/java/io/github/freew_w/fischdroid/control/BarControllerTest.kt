@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BarControllerTest {
-    private val tuning = ControlTuning(positionGain = 4f, velocityGain = 3.2f, switchBand = 50f)
+    private val tuning = ControlTuning(positionGain = 4f, velocityGain = 3.2f)
 
     @Test
     fun warmUpReturnsNullUntilEnoughSamples() {

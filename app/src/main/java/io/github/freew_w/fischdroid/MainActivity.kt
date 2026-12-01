@@ -191,14 +191,6 @@ class MainActivity : AppCompatActivity() {
             check = { it >= 0 },
             set = { Config.velocityGain = it },
         )
-        bindConfigField(
-            findViewById(R.id.et_switch_band),
-            get = { Config.switchBand },
-            parse = String::toFloatOrNull,
-            check = { it >= 0 },
-            set = { Config.switchBand = it },
-        )
-
         updateConfigUi()
         renderStatus()
 
