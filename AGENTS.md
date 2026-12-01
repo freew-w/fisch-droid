@@ -100,7 +100,12 @@ theme attributes, not ad-hoc colors.
   finite-tap API for shakes and casts. A continuation must only be dispatched after the previous
   segment's result callback: the dispatcher records the touch point when the system processes the
   gesture, so an earlier continuation is rejected and the still queued `ACTION_DOWN` is removed — the
-  game receives no touch at all (see `holdCallback`/`gesture`).
+  game receives no touch at all (see `holdCallback`/`gesture`). A fresh `ACTION_DOWN` also waits
+  `MIN_RELEASE_GAP_MS` (60 ms) after the previous `ACTION_UP`: the controller toggles faster than a
+  screen refresh, and a game that gets the pair in one input frame can apply the release after the
+  press (or drop the press), then ignore every `ACTION_MOVE` for the rest of the minigame while
+  `dispatchGesture` still reports success and the system pointer stays down. That failure is invisible
+  here, so the gap is the only defence — do not re-press from the release's own callback.
 - `OverlayHost` owns both overlays with one `show()`/`hide()` lifecycle. `DetectionHud` implements
   `DetectionHudSink`, coalesces identical updates (shake button plus blocked flag) and posts view
   mutations to the main thread; `FloatingControls` takes `isRunning`/`onToggle` callbacks. Both use

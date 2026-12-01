@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -22,6 +23,21 @@ class TapService : AccessibilityService(), GestureSink {
 
         private const val STROKE_DURATION_MS = 20L
         private const val RELEASE_DURATION_MS = 1L
+
+        /**
+         * Quiet time between the `ACTION_UP` that ends a hold and the `ACTION_DOWN` that starts the
+         * next one. The controller toggles far faster than a screen refresh, and an UP followed by a
+         * DOWN within the same input frame can be reordered or dropped by the game: it then ignores
+         * every following `ACTION_MOVE` for the rest of the minigame. `dispatchGesture` still reports
+         * success for such a hold and the system-level pointer stays down, so nothing else in this
+         * class can detect it — the gap has to prevent it.
+         *
+         * Deliberately not a setting: it is a protocol detail with one safe value per screen refresh
+         * rate, and a smaller value simply reintroduces the bug while looking like a tuning knob.
+         * 60 ms is ~3.6 frames at 60 Hz; the extra sink per release is cheap next to a dead hold.
+         */
+        private const val MIN_RELEASE_GAP_MS = 60L
+
         private const val HOLD_JITTER_PX = 1f
         private const val HUD_OFFSET_PX = 150f
 
@@ -61,6 +77,12 @@ class TapService : AccessibilityService(), GestureSink {
     private var stroke: GestureDescription.StrokeDescription? = null
     private var gesture: GestureDescription? = null
 
+    /** Uptime of the last `ACTION_UP` (or cancel) that ended a hold; see [MIN_RELEASE_GAP_MS]. */
+    private var lastReleaseMs = 0L
+
+    /** Delayed re-press, kept addressable so a release in the meantime can cancel it. */
+    private val pendingPress = Runnable { startHoldSegment() }
+
     /**
      * The injector only learns the touch point when it *processes* the gesture, not when
      * `dispatchGesture` returns. A continuation arriving before that is rejected, and the system
@@ -73,9 +95,14 @@ class TapService : AccessibilityService(), GestureSink {
             if (gestureDescription !== gesture) return
             gesture = null
 
+            // A segment that does not ask to continue is the release: its ACTION_UP has just been
+            // injected, so the next DOWN has to stay away for the gap.
+            val continuing = stroke?.willContinue() == true
+            if (!continuing) lastReleaseMs = SystemClock.elapsedRealtime()
+
             if (holdRequested) {
                 startHoldSegment()
-            } else if (stroke?.willContinue() == true) {
+            } else if (continuing) {
                 sendEndSegment()
             } else {
                 stroke = null
@@ -89,6 +116,8 @@ class TapService : AccessibilityService(), GestureSink {
             Log.w(TAG, "hold segment dropped")
             gesture = null
             stroke = null
+            // The touch is gone as far as the system is concerned, so the gap applies here too.
+            lastReleaseMs = SystemClock.elapsedRealtime()
 
             if (holdRequested) {
                 startHoldSegment()
@@ -197,6 +226,15 @@ class TapService : AccessibilityService(), GestureSink {
     private fun startHoldSegment() {
         // Never continue a gesture the injector has not seen yet; the pending callback will.
         if (gesture != null) return
+        // A delayed press that outlived the request (the pipeline released again in the meantime).
+        if (!holdRequested) return
+
+        val remainingGap = lastReleaseMs + MIN_RELEASE_GAP_MS - SystemClock.elapsedRealtime()
+        if (remainingGap > 0) {
+            mainHandler.removeCallbacks(pendingPress)
+            mainHandler.postDelayed(pendingPress, remainingGap)
+            return
+        }
 
         val previous = stroke
         val continuing = previous != null && previous.willContinue()
@@ -264,5 +302,6 @@ class TapService : AccessibilityService(), GestureSink {
         holdRequested = false
         stroke = null
         gesture = null
+        mainHandler.removeCallbacks(pendingPress)
     }
 }
