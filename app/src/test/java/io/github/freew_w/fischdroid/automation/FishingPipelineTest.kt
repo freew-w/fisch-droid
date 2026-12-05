@@ -221,7 +221,7 @@ class FishingPipelineTest {
     }
 
     @Test
-    fun pinionResonanceWithoutNotesTargetsTheTrackCentre() {
+    fun pinionResonanceWithoutNotesKeepsTheBarInPlace() {
         val pinion = settings.copy(rodProfile = RodProfile.PINION_ARIA)
         pipeline.start()
 
@@ -232,7 +232,7 @@ class FishingPipelineTest {
                     frameWidth = FRAME_WIDTH,
                     frameHeight = FRAME_HEIGHT,
                     fish = Fish(100),
-                    bar = Bar(100, 100),
+                    bar = Bar(100, 300),
                     resonance = true,
                 ),
                 pinion,
@@ -240,8 +240,25 @@ class FishingPipelineTest {
             )
         }
 
-        assertEquals(true, gestures.holds.last())
+        // The target is the bar's current centre (200), not the track centre (500), so the
+        // controller has nothing to correct and the bar stays put.
+        assertEquals(false, gestures.holds.last())
         assertTrue(hud.resonance)
+
+        // If the bar drifts left, the fixed hold target stays at 200, so the controller holds.
+        pipeline.step(
+            FrameObservation(
+                inMinigame = true,
+                frameWidth = FRAME_WIDTH,
+                frameHeight = FRAME_HEIGHT,
+                fish = Fish(100),
+                bar = Bar(50, 250),
+                resonance = true,
+            ),
+            pinion,
+            2_000L + 3 * 16L,
+        )
+        assertEquals(true, gestures.holds.last())
     }
 
     @Test

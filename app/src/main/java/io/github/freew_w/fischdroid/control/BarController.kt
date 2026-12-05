@@ -40,7 +40,7 @@ class BarController {
     }
 
     /**
-     * The target can be a fish, a falling note, or the track centre. A target that jumps farther
+     * The target can be a fish, a falling note, or the bar's current centre. A target that jumps farther
      * than [targetJumpThreshold] between frames starts a fresh target-velocity estimate, so
      * switching sources does not create a false derivative spike.
      *

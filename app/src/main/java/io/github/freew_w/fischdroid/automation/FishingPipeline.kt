@@ -58,6 +58,9 @@ class FishingPipeline(
     @Volatile
     private var cachedShakeButton: ShakeButton? = null
 
+    /** Bar position to hold while Resonance has no note visible; null when not holding. */
+    private var resonanceHoldX: Float? = null
+
     val isRunning: Boolean
         get() = running
 
@@ -190,6 +193,7 @@ class FishingPipeline(
         controller.reset()
         minigameDetectors.values.forEach { it.reset() }
         cachedShakeButton = null
+        resonanceHoldX = null
         lastShakeScanMs = 0L
     }
 
@@ -233,14 +237,25 @@ class FishingPipeline(
             RodProfile.GENERIC -> observation.fish?.x?.toFloat()
 
             // Pinion Aria: catch notes first; in Resonance the fish follows the bar, so the fish
-            // marker is not a useful target and the bar waits in the middle of the track.
+            // marker is not a useful target. With no note visible, hold the bar where it is
+            // instead of drifting back to the middle of the track.
             RodProfile.PINION_ARIA -> {
                 val note = observation.notes.maxByOrNull { it.y }
-                when {
-                    note != null -> note.x.toFloat()
-                    observation.resonance ->
-                        snapshot.track.x + snapshot.track.width / 2f
-                    else -> observation.fish?.x?.toFloat()
+                if (note != null) {
+                    resonanceHoldX = null
+                    note.x.toFloat()
+                } else if (observation.resonance) {
+                    // Keep a fixed target while no note is visible. Returning the bar's current
+                    // centre every frame would make the controller see zero error and release,
+                    // letting the bar drift; a fixed target makes it correct any drift.
+                    val bar = observation.bar
+                    if (bar != null && resonanceHoldX == null) {
+                        resonanceHoldX = bar.center.toFloat()
+                    }
+                    resonanceHoldX
+                } else {
+                    resonanceHoldX = null
+                    observation.fish?.x?.toFloat()
                 }
             }
         }

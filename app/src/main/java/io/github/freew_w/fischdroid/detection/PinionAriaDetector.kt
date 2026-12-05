@@ -261,8 +261,14 @@ class PinionAriaDetector : MinigameAnalyzer {
         val x1 = max(0, track.x)
         val x2 = min(frameWidth - 1, track.x + track.width - 1)
         // Notes are only actionable once they are in the lead band above the track; scanning the
-        // whole screen makes the macro chase notes before it should and abandon the fish.
-        val y1 = max(0, track.y - (frameHeight * NOTE_BAND_TOP_FRACTION).toInt())
+        // whole screen makes the macro chase notes before it should and abandon the fish. In
+        // Resonance the fish follows the bar, so progress is no longer a reason to wait: scan
+        // from the top and take every note as soon as it appears.
+        val y1 = if (resonance) {
+            0
+        } else {
+            max(0, track.y - (frameHeight * NOTE_BAND_TOP_FRACTION).toInt())
+        }
         // The bird and its decorative notes sit just above the track. In Resonance those notes are
         // static and never fall, so the band ends higher and excludes them; outside Resonance the
         // lower edge is kept close to the track for maximum lead time.

@@ -57,10 +57,11 @@ fixed-width edge pairing.
   columns. Columns present for at least two-thirds of the rows are the bar's extent, so floating
   notes and the fish pill do not widen it. Red flash: `r > 180 && r-g > 55 && r-b > 50`.
 - Notes: brighter periwinkle glyphs (`b > 235 && g > 185 && r > 155 && b-r > 35 && b-g > 20`) in
-  the band `track.y - 0.60h .. track.y - 0.075h`, grouped into 8-96 px-wide glyphs. The band
+  the band `track.y - 0.70h .. track.y - 0.075h`, grouped into 8-96 px-wide glyphs. The band
   excludes the bird directly above the track and starts high enough for a far-side note but not so
-  high that the macro abandons the fish for notes that are still far away. In Resonance the bottom
-  edge rises to `track.y - 0.16h` so the bird's static decorative notes are not treated as notes.
+  high that the macro abandons the fish for notes that are still far away. In Resonance the top
+  edge is `0` and the bottom edge rises to `track.y - 0.16h`, so notes are taken as soon as they
+  appear while the bird's static decorative notes are ignored.
 - Resonance: mean of the bottom band (`10-90%` x, `86-97%` y, below the track) has `avgB > 95`,
   `avgR > 50`, `avgB - avgR > 20` and `avgB > avgG`.
 - The HUD draws note rings at their real frame coordinates and a `RESONANCE` label at the top when
@@ -73,7 +74,7 @@ u = positionGain * (targetX - barX) - velocityGain * (barV - targetV)
 ```
 
 The pipeline chooses `targetX`: the fish for `GENERIC`; the lowest note, else the fish, else the
-Resonance track centre for `PINION_ARIA`. `decide(targetX, ...)` resets the target velocity when the
+bar's current centre in Resonance for `PINION_ARIA`. `decide(targetX, ...)` resets the target velocity when the
 target jumps more than `track.width * 0.05`, so switching from a fish to a note is displacement,
 not a derivative spike.
 

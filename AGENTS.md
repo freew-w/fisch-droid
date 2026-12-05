@@ -75,8 +75,9 @@ theme attributes, not ad-hoc colors.
   the frame centre is pressed for 500 ms at most once per second; a shake sighting also delays the
   next cast. In the minigame the profile's `MinigameAnalyzer` + `BarController` drive
   `GestureSink.setHolding` at the frame centre. `GENERIC` targets the fish. `PINION_ARIA` targets
-  the lowest detected note (the analyzer only reports notes in the lead band above the track),
-  falls back to the fish, and targets the track centre in Resonance. `IDLE` (stopped or portrait
+  the lowest detected note (the analyzer reports notes in the lead band above the track, or from
+  the top of the frame in Resonance), falls back to the fish, and holds the bar's current centre in
+  Resonance when no note is visible. `IDLE` (stopped or portrait
   frame) releases the hold and clears the HUD; leaving
   the minigame resets detector, controller and shake cache and restarts the cast cadence, so a
   won/lost closing screen does not swallow the next cast. `step(FrameObservation, Settings, nowMs)`

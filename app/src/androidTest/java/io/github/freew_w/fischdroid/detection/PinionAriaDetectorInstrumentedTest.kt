@@ -50,26 +50,26 @@ class PinionAriaDetectorInstrumentedTest {
 
     @Test
     fun ignoresNotesAboveTheLeadBand() {
-        // With the track at y=200 in a 300 px frame, the band starts at y=20. A note above that
-        // must not pull the bar away from the fish; only the note inside the band is returned.
+        // With the track at y=270 in a 300 px frame, the normal band starts at y=60. A note above
+        // that must not pull the bar away from the fish; only the note inside the band is returned.
         val bitmap = Bitmap.createBitmap(width, 300, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.rgb(40, 40, 44))
-        for (y in 200 until 230) {
+        for (y in 270 until 300) {
             for (x in 0 until width) bitmap.setPixel(x, y, Color.rgb(168, 183, 207))
         }
         for (y in 2 until 18) {
             for (x in 400 until 430) bitmap.setPixel(x, y, Color.rgb(190, 207, 255))
         }
-        for (y in 40 until 70) {
+        for (y in 80 until 110) {
             for (x in 500 until 530) bitmap.setPixel(x, y, Color.rgb(190, 207, 255))
         }
-        val spec = DetectionSpec(TrackGeometry(0, 200, width, 30, 0f), 0)
+        val spec = DetectionSpec(TrackGeometry(0, 270, width, 30, 0f), 0)
 
         val notes = PinionAriaDetector().detect(bitmap, spec).notes
 
         assertEquals(1, notes.size)
         assertEquals(515f, notes[0].x.toFloat(), 2f)
-        assertEquals(55f, notes[0].y.toFloat(), 3f)
+        assertEquals(95f, notes[0].y.toFloat(), 3f)
     }
 
     @Test
