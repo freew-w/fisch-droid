@@ -12,10 +12,12 @@ Root: `FischDroidApp`, `MainActivity`, `Orchestrator` (composition root).
 
 - `automation/` — `FishingPipeline` (state machine), `GameState`, `FrameObservation`, ports in
   `Ports.kt` (`GestureSink`, `DetectionHudSink`, `Clock`).
-- `detection/` — `MinigameDetector`, `CoinsDetector`, `ShakeDetector`, interfaces in `Analyzers.kt`,
-  `DetectionSpec`, `TrackGeometry`, `Detections.kt`. Thresholds: `docs/detection.md`.
+- `detection/` — `MinigameDetector`, `PinionAriaDetector`, `CoinsDetector`, `ShakeDetector`,
+  interfaces in `Analyzers.kt`, `DetectionSpec`, `TrackGeometry`, `Detections.kt`,
+  `MinigameObservation`. Thresholds: `docs/detection.md`.
 - `control/` — `BarController` (PD loop), `ControlTuning`.
-- `config/` — `Config` (SharedPreferences), `Settings` (per-frame snapshot), `PixelRegion`.
+- `config/` — `Config` (SharedPreferences), `Settings` (per-frame snapshot), `RodProfile`,
+  `PixelRegion`.
 - `services/` — `ScreenCaptureService`, `TapService` (implements `GestureSink`, owns `OverlayHost`).
 - `overlay/` — `OverlayHost`, `DetectionHud`, `FloatingControls`.
 - `setup/` — first-run wizard, pixel picker (`SetupActivity`/`PixelPickerView`), field models.
@@ -56,8 +58,9 @@ theme attributes, not ad-hoc colors.
   `card_hero`, and `renderCaptureButton` shows one stateful "Start capture"/"Stop capture" button.
 - `TapService.onServiceConnected` creates the `OverlayHost`, calls
   `Orchestrator.attach(this, overlays.hud)` and starts the overlays; `onUnbind` calls
-  `Orchestrator.detach()` and hides them. `Orchestrator` builds the `FishingPipeline` from the real
-  detectors/controller and `Config::snapshot`, exposing `processFrame`/`toggle`/`isRunning`. Before
+  `Orchestrator.detach()` and hides them. `Orchestrator` builds the `FishingPipeline` with one
+  minigame analyzer per `RodProfile` plus the real detectors/controller and `Config::snapshot`,
+  exposing `processFrame`/`toggle`/`isRunning`. Before
   attach, `processFrame` is a no-op (defensive only; capture cannot start first).
 - `ScreenCaptureService` feeds frames to `Orchestrator.processFrame(bitmap, frameWidth, frameHeight)`
   from its worker coroutine; detectors may run there, while `DetectionHud` and `TapService` marshal
@@ -70,8 +73,11 @@ theme attributes, not ad-hoc colors.
   (50 ms); a sighting enters `SHAKING` and taps its centre for 40 ms, throttled by the same constant
   because the button is cached and re-reported every frame. Otherwise the state is `SEARCHING` and
   the frame centre is pressed for 500 ms at most once per second; a shake sighting also delays the
-  next cast. In the minigame `MinigameDetector` + `BarController` drive `GestureSink.setHolding` at
-  the frame centre. `IDLE` (stopped or portrait frame) releases the hold and clears the HUD; leaving
+  next cast. In the minigame the profile's `MinigameAnalyzer` + `BarController` drive
+  `GestureSink.setHolding` at the frame centre. `GENERIC` targets the fish. `PINION_ARIA` targets
+  the lowest detected note (the analyzer only reports notes in the lead band above the track),
+  falls back to the fish, and targets the track centre in Resonance. `IDLE` (stopped or portrait
+  frame) releases the hold and clears the HUD; leaving
   the minigame resets detector, controller and shake cache and restarts the cast cadence, so a
   won/lost closing screen does not swallow the next cast. `step(FrameObservation, Settings, nowMs)`
   is the public, Android-free decision seam `FishingPipelineTest` drives. Add a mode by adding a
@@ -84,8 +90,9 @@ theme attributes, not ad-hoc colors.
   move `lastInteractionMs` (the control is permanently on screen, so delaying would stall the macro),
   the state stays `SEARCHING`, and the HUD draws the blocked style. The cast needs no check — the
   frame centre is far from that corner, and the macro never uses the in-game cast button.
-- `Settings`/`Config.snapshot()` is read once per frame, so edits apply live (including `fishColor`)
-  without giving the pipeline a `SharedPreferences` dependency. A new scalar tunable goes into
+- `Settings`/`Config.snapshot()` is read once per frame, so edits apply live (including `fishColor`
+  and `rodProfile`) without giving the pipeline a `SharedPreferences` dependency. A new scalar
+  tunable goes into
   `Settings`, `Config` and `Config.snapshot()`; a new picked rectangle also needs a prefix constant
   and one `var` whose getter/setter go through `readRegion`/`writeRegion`, writing all four keys
   together. Coordinates are calibrated to one landscape screen: `track_*`, `rod_control`,
@@ -128,7 +135,8 @@ theme attributes, not ad-hoc colors.
 - `ScreenCaptureService` has no frame dump; add temporary debug saving and remove it before
   committing. New frame fixtures go under `app/src/test/resources/`.
 - Host tests: `ExampleUnitTest`, `control/BarControllerTest`, `config/PixelRegionTest`,
-  `automation/FishingPipelineTest`; `ExampleInstrumentedTest` is the only instrumented one.
+  `automation/FishingPipelineTest`; instrumented: `ExampleInstrumentedTest` and
+  `detection/PinionAriaDetectorInstrumentedTest` (synthetic bitmap, no asset files).
   `FishingPipelineTest` drives `step()` with fake analyzers/sinks and a deterministic clock, so no
   `Bitmap` is needed. Capture, overlay, gesture and setup-widget behavior need a device.
 

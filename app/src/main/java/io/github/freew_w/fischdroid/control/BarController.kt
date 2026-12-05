@@ -1,7 +1,7 @@
 package io.github.freew_w.fischdroid.control
 
 import io.github.freew_w.fischdroid.detection.Bar
-import io.github.freew_w.fischdroid.detection.Fish
+import kotlin.math.abs
 
 /**
  * Continuous PD controller for a plant where holding accelerates the bar right and releasing
@@ -22,8 +22,8 @@ class BarController {
         var lastSampleMs: Long,
         var barX: Float,
         var barV: Float,
-        var fishX: Float,
-        var fishV: Float,
+        var targetX: Float,
+        var targetV: Float,
         var holding: Boolean,
         var samples: Int,
     )
@@ -39,11 +39,24 @@ class BarController {
         state = null
     }
 
-    /** Returns true to hold, false to release, or null while there are not enough samples. */
-    fun decide(fish: Fish, bar: Bar, nowMs: Long, tuning: ControlTuning): Boolean? {
+    /**
+     * The target can be a fish, a falling note, or the track centre. A target that jumps farther
+     * than [targetJumpThreshold] between frames starts a fresh target-velocity estimate, so
+     * switching sources does not create a false derivative spike.
+     *
+     * [targetJumpThreshold] has no default because it is resolution-dependent: the pipeline passes
+     * `track.width * 0.05`.
+     */
+    fun decide(
+        targetX: Float,
+        bar: Bar,
+        nowMs: Long,
+        tuning: ControlTuning,
+        targetJumpThreshold: Float,
+    ): Boolean? {
         val s = state
         if (s == null) {
-            state = State(nowMs, bar.center.toFloat(), 0f, fish.x.toFloat(), 0f, false, 1)
+            state = State(nowMs, bar.center.toFloat(), 0f, targetX, 0f, false, 1)
             return null
         }
 
@@ -52,18 +65,18 @@ class BarController {
         val dt = dtMs / 1000f
 
         val barX = bar.center.toFloat()
-        val fishX = fish.x.toFloat()
+        val targetJumped = abs(targetX - s.targetX) > targetJumpThreshold
         s.barV = (barX - s.barX) / dt
-        s.fishV = (fishX - s.fishX) / dt
+        s.targetV = if (targetJumped) 0f else (targetX - s.targetX) / dt
         s.barX = barX
-        s.fishX = fishX
+        s.targetX = targetX
 
         s.lastSampleMs = nowMs
         s.samples++
         if (s.samples < MIN_SAMPLES) return null
 
-        val error = s.fishX - s.barX
-        val relativeVelocity = s.barV - s.fishV
+        val error = s.targetX - s.barX
+        val relativeVelocity = s.barV - s.targetV
         val control = tuning.positionGain * error - tuning.velocityGain * relativeVelocity
 
         s.holding = control > 0f

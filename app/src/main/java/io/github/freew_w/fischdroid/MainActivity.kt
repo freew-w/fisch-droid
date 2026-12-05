@@ -35,7 +35,9 @@ import io.github.freew_w.fischdroid.setup.SetupActivity
 import io.github.freew_w.fischdroid.setup.SetupField
 import io.github.freew_w.fischdroid.setup.SetupWizardActivity
 import io.github.freew_w.fischdroid.setup.toHexColor
+import io.github.freew_w.fischdroid.ui.bindRodProfileDropdown
 import io.github.freew_w.fischdroid.ui.padBySystemBars
+import io.github.freew_w.fischdroid.ui.syncRodProfileDropdown
 
 class MainActivity : AppCompatActivity() {
     /** Setup stages shown by the hero card, in the order the user has to satisfy them. */
@@ -170,6 +172,7 @@ class MainActivity : AppCompatActivity() {
             openBlockedRegionPicker()
         }
 
+        bindRodProfileDropdown(this) { updateConfigUi() }
         bindConfigField(
             findViewById(R.id.et_rod_control),
             get = { Config.rodControl },
@@ -263,6 +266,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateConfigUi() {
+        syncRodProfileDropdown(this)
+
         // The fish color card
         val color = Config.fishColor
         findViewById<View>(R.id.fish_color_swatch).backgroundTintList =

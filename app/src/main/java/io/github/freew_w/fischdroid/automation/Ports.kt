@@ -3,6 +3,7 @@ package io.github.freew_w.fischdroid.automation
 import android.os.SystemClock
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
+import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
 
 /**
@@ -20,7 +21,12 @@ interface GestureSink {
 
 /** The pipeline's view of the debug overlay. Implementations decide which thread to draw on. */
 interface DetectionHudSink {
-    fun showMinigame(fish: Fish?, bar: Bar?)
+    fun showMinigame(
+        fish: Fish?,
+        bar: Bar?,
+        notes: List<Note> = emptyList(),
+        resonance: Boolean = false,
+    )
 
     fun showShake(button: ShakeButton?, blocked: Boolean = false)
 

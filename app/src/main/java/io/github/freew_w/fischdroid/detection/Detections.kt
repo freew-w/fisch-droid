@@ -15,6 +15,9 @@ data class Bar(val x1: Int, val x2: Int) {
     val center = (x1 + x2) / 2
 }
 
+/** A falling note glyph's centre in frame pixels. */
+data class Note(val x: Int, val y: Int)
+
 /** The detected "SHAKE" button: centre, ring radius and the detector's confidence score. */
 data class ShakeButton(
     val centerX: Int,

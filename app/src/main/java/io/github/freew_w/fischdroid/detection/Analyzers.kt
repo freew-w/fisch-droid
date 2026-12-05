@@ -8,9 +8,9 @@ import android.graphics.Bitmap
  * fake used in tests) without touching the state machine.
  */
 
-/** Finds the fish marker and control bar inside the calibrated track. Stateful; call [reset]. */
-interface FishBarAnalyzer {
-    fun detect(bitmap: Bitmap, spec: DetectionSpec): Pair<Fish?, Bar?>
+/** Finds the minigame state inside the calibrated track. Stateful; call [reset]. */
+interface MinigameAnalyzer {
+    fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation
 
     /** Forgets the previous frame's positions. Call when automation stops or leaves the minigame. */
     fun reset()

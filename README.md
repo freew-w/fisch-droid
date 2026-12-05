@@ -9,6 +9,8 @@ Fisch or its developers (see [Disclaimer](#disclaimer)).
 - Casts at the frame centre once per second, and taps the shake prompt instead when it appears.
 - Never taps the open-inventory triangle, so the inventory does not swallow casts.
 - Fights the fish with a PD controller holding the rod; `kp` and `kd` are tunable.
+- Picks a rod-specific detector from a drop-down: `Generic` for default rods, or `Pinion Aria`
+  for its variable-width bar and falling notes.
 - Draws what it sees on an overlay, toggled by a floating bubble that appears once capture starts.
 
 ## Requirements

@@ -15,4 +15,5 @@ data class Settings(
     val control: ControlTuning,
     val blockedRegion: PixelRegion,
     val fishColor: Int,
+    val rodProfile: RodProfile,
 )

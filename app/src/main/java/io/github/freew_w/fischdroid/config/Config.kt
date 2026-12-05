@@ -24,6 +24,7 @@ object Config {
     private const val KEY_POSITION_GAIN = "position_gain"
     private const val KEY_VELOCITY_GAIN = "velocity_gain"
     private const val KEY_FISH_COLOR = "fish_color"
+    private const val KEY_ROD_PROFILE = "rod_profile"
     private const val KEY_LAST_IMAGE_URI = "last_image_uri"
 
     private var preferences: SharedPreferences? = null
@@ -85,6 +86,13 @@ object Config {
         get() = prefs.getInt(KEY_FISH_COLOR, Color.rgb(67, 75, 91))
         set(value) = prefs.edit { putInt(KEY_FISH_COLOR, value) }
 
+    /** Unknown or missing stored names fall back to [RodProfile.GENERIC]. */
+    var rodProfile: RodProfile
+        get() = prefs.getString(KEY_ROD_PROFILE, null)
+            ?.let { name -> RodProfile.entries.firstOrNull { it.name == name } }
+            ?: RodProfile.GENERIC
+        set(value) = prefs.edit { putString(KEY_ROD_PROFILE, value.name) }
+
     var lastImageUri: String?
         get() = prefs.getString(KEY_LAST_IMAGE_URI, null)
         set(value) = prefs.edit {
@@ -103,6 +111,7 @@ object Config {
             control = ControlTuning(positionGain, velocityGain),
             blockedRegion = blockedRegion,
             fishColor = fishColor,
+            rodProfile = rodProfile,
         )
     }
 }

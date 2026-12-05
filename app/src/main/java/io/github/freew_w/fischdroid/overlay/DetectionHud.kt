@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -16,6 +17,7 @@ import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.automation.DetectionHudSink
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
+import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
 
 /**
@@ -42,10 +44,16 @@ class DetectionHud(
         private val shakeStroke = dp(3f)
         private val shakeHaloStroke = dp(6f)
         private val dotRadius = dp(3f)
+        private val noteRadius = dp(7f)
+        private val noteHaloStroke = dp(2f)
+        private val noteStroke = dp(2f)
 
         private val secondary = ContextCompat.getColor(context, R.color.md_secondary)
         private val primary = ContextCompat.getColor(context, R.color.md_primary)
+        private val tertiary = ContextCompat.getColor(context, R.color.md_tertiary)
         private val error = ContextCompat.getColor(context, R.color.md_error)
+        private val resonanceText = context.getString(R.string.hud_resonance)
+        private val resonanceTextSize = dp(18f)
         private val halo = ColorUtils.setAlphaComponent(
             ContextCompat.getColor(context, R.color.md_inverse_surface), 140
         )
@@ -83,6 +91,31 @@ class DetectionHud(
             color = secondary
             style = Paint.Style.FILL
         }
+        private val noteHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = halo
+            style = Paint.Style.STROKE
+            strokeWidth = noteHaloStroke
+        }
+        private val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tertiary
+            style = Paint.Style.STROKE
+            strokeWidth = noteStroke
+        }
+        private val resonanceTextHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.setAlphaComponent(halo, 220)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(4f)
+            textSize = resonanceTextSize
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        private val resonanceTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ContextCompat.getColor(context, R.color.hud_resonance)
+            style = Paint.Style.FILL
+            textSize = resonanceTextSize
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
 
         /**
          * A shake sighting the pipeline refused to tap because it lands inside the blocked region:
@@ -102,12 +135,16 @@ class DetectionHud(
 
         var fish: Fish? = null
         var bar: Bar? = null
+        var notes: List<Note> = emptyList()
+        var resonance = false
         var shake: ShakeButton? = null
         var shakeBlocked = false
 
         fun clearDetections() {
             fish = null
             bar = null
+            notes = emptyList()
+            resonance = false
             shake = null
             shakeBlocked = false
         }
@@ -119,6 +156,12 @@ class DetectionHud(
             val centerY = drawY()
             val barRadius = barHeight / 2f
             val haloPad = dp(2f)
+
+            if (resonance) {
+                val baseline = height * 0.10f
+                canvas.drawText(resonanceText, width / 2f, baseline, resonanceTextHaloPaint)
+                canvas.drawText(resonanceText, width / 2f, baseline, resonanceTextPaint)
+            }
 
             // Halos go down first so each theme-coloured marker keeps a contrasting edge
             // over bright water or dark cave frames.
@@ -153,6 +196,13 @@ class DetectionHud(
                 canvas.drawCircle(it.x.toFloat(), centerY, fishRadius, fishPaint)
             }
 
+            notes.forEach { note ->
+                val x = note.x.toFloat()
+                val y = note.y.toFloat()
+                canvas.drawCircle(x, y, noteRadius + noteHaloStroke, noteHaloPaint)
+                canvas.drawCircle(x, y, noteRadius, notePaint)
+            }
+
             shake?.let {
                 val centerX = it.centerX.toFloat()
                 val y = it.centerY.toFloat()
@@ -173,6 +223,8 @@ class DetectionHud(
     private var hudView: HudView? = null
     private var lastFish: Fish? = null
     private var lastBar: Bar? = null
+    private var lastNotes: List<Note> = emptyList()
+    private var lastResonance = false
     private var lastShake: ShakeButton? = null
     private var lastShakeBlocked = false
     private var shakeVisible = false
@@ -200,6 +252,8 @@ class DetectionHud(
         hudView = view
         lastFish = null
         lastBar = null
+        lastNotes = emptyList()
+        lastResonance = false
         lastShake = null
         shakeVisible = false
     }
@@ -211,19 +265,32 @@ class DetectionHud(
         hudView = null
         lastFish = null
         lastBar = null
+        lastNotes = emptyList()
+        lastResonance = false
         lastShake = null
         shakeVisible = false
     }
 
     @Synchronized
-    override fun showMinigame(fish: Fish?, bar: Bar?) {
-        if (fish == lastFish && bar == lastBar) return
+    override fun showMinigame(
+        fish: Fish?,
+        bar: Bar?,
+        notes: List<Note>,
+        resonance: Boolean,
+    ) {
+        if (fish == lastFish && bar == lastBar &&
+            notes == lastNotes && resonance == lastResonance
+        ) return
         lastFish = fish
         lastBar = bar
+        lastNotes = notes
+        lastResonance = resonance
         mainHandler.post {
             hudView?.let {
                 it.fish = fish
                 it.bar = bar
+                it.notes = notes
+                it.resonance = resonance
                 it.invalidate()
             }
         }
@@ -246,9 +313,13 @@ class DetectionHud(
 
     @Synchronized
     override fun clear() {
-        if (lastFish == null && lastBar == null && !shakeVisible) return
+        if (lastFish == null && lastBar == null && lastNotes.isEmpty() &&
+            !lastResonance && !shakeVisible
+        ) return
         lastFish = null
         lastBar = null
+        lastNotes = emptyList()
+        lastResonance = false
         lastShake = null
         lastShakeBlocked = false
         shakeVisible = false

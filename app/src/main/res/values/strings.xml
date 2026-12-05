@@ -14,6 +14,9 @@
     <string name="overlay_toggle_stop">Stop</string>
     <string name="invalid_config_value">Please enter a valid value</string>
 
+    <string name="rod_profile_label">Rod detector</string>
+    <string name="rod_profile_generic">Generic</string>
+    <string name="rod_profile_pinion_aria">Pinion Aria</string>
     <string name="rod_control_label">Rod control</string>
     <string name="position_gain_label">Position gain (kp)</string>
     <string name="velocity_gain_label">Velocity gain (kd)</string>
@@ -108,4 +111,7 @@
     <string name="setup_zoom_in">Zoom in</string>
     <string name="setup_zoom_out">Zoom out</string>
     <string name="setup_fit">Zoom to fit</string>
+
+    <!-- Debug HUD -->
+    <string name="hud_resonance">RESONANCE</string>
 </resources>

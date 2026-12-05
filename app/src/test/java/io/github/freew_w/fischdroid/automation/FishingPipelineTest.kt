@@ -2,6 +2,7 @@ package io.github.freew_w.fischdroid.automation
 
 import android.graphics.Bitmap
 import io.github.freew_w.fischdroid.config.PixelRegion
+import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.control.ControlTuning
@@ -9,7 +10,9 @@ import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
 import io.github.freew_w.fischdroid.detection.Fish
-import io.github.freew_w.fischdroid.detection.FishBarAnalyzer
+import io.github.freew_w.fischdroid.detection.MinigameAnalyzer
+import io.github.freew_w.fischdroid.detection.MinigameObservation
+import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeAnalyzer
 import io.github.freew_w.fischdroid.detection.ShakeButton
 import io.github.freew_w.fischdroid.detection.TrackGeometry
@@ -30,12 +33,16 @@ class FishingPipelineTest {
             height = BLOCKED_H,
         ),
         fishColor = 0,
+        rodProfile = RodProfile.GENERIC,
     )
 
     private val gestures = FakeGestures()
     private val hud = FakeHud()
     private val pipeline = FishingPipeline(
-        minigameDetector = UnusedMinigameDetector(),
+        minigameDetectors = mapOf(
+            RodProfile.GENERIC to UnusedMinigameDetector(),
+            RodProfile.PINION_ARIA to UnusedMinigameDetector(),
+        ),
         coinsDetector = UnusedCoinsDetector(),
         shakeDetector = UnusedShakeDetector(),
         controller = BarController(),
@@ -187,6 +194,79 @@ class FishingPipelineTest {
     }
 
     @Test
+    fun pinionProfileChasesTheLowestNote() {
+        val pinion = settings.copy(rodProfile = RodProfile.PINION_ARIA)
+        // The bar sits between the lower note (left) and the fish (right). Only a note target
+        // releases; chasing the fish would hold.
+        val notes = listOf(Note(900, 600), Note(400, 800))
+        pipeline.start()
+
+        repeat(3) { index ->
+            pipeline.step(
+                FrameObservation(
+                    inMinigame = true,
+                    frameWidth = FRAME_WIDTH,
+                    frameHeight = FRAME_HEIGHT,
+                    fish = Fish(900),
+                    bar = Bar(500, 700),
+                    notes = notes,
+                ),
+                pinion,
+                2_000L + index * 16L,
+            )
+        }
+
+        assertEquals(false, gestures.holds.last())
+        assertEquals(notes, hud.notes)
+    }
+
+    @Test
+    fun pinionResonanceWithoutNotesTargetsTheTrackCentre() {
+        val pinion = settings.copy(rodProfile = RodProfile.PINION_ARIA)
+        pipeline.start()
+
+        repeat(3) { index ->
+            pipeline.step(
+                FrameObservation(
+                    inMinigame = true,
+                    frameWidth = FRAME_WIDTH,
+                    frameHeight = FRAME_HEIGHT,
+                    fish = Fish(100),
+                    bar = Bar(100, 100),
+                    resonance = true,
+                ),
+                pinion,
+                2_000L + index * 16L,
+            )
+        }
+
+        assertEquals(true, gestures.holds.last())
+        assertTrue(hud.resonance)
+    }
+
+    @Test
+    fun genericProfileIgnoresNotes() {
+        pipeline.start()
+
+        repeat(3) { index ->
+            pipeline.step(
+                FrameObservation(
+                    inMinigame = true,
+                    frameWidth = FRAME_WIDTH,
+                    frameHeight = FRAME_HEIGHT,
+                    fish = Fish(100),
+                    bar = Bar(100, 100),
+                    notes = listOf(Note(900, 800)),
+                ),
+                settings,
+                2_000L + index * 16L,
+            )
+        }
+
+        assertEquals(false, gestures.holds.last())
+    }
+
+    @Test
     fun leavingMinigameDelaysTheNextCastByOneCadence() {
         pipeline.start()
         fishFrame()
@@ -312,13 +392,22 @@ class FishingPipelineTest {
     private class FakeHud : DetectionHudSink {
         var fish: Fish? = null
         var bar: Bar? = null
+        var notes: List<Note> = emptyList()
+        var resonance = false
         var shake: ShakeButton? = null
         var shakeBlocked = false
         var clearCount = 0
 
-        override fun showMinigame(fish: Fish?, bar: Bar?) {
+        override fun showMinigame(
+            fish: Fish?,
+            bar: Bar?,
+            notes: List<Note>,
+            resonance: Boolean,
+        ) {
             this.fish = fish
             this.bar = bar
+            this.notes = notes
+            this.resonance = resonance
         }
 
         override fun showShake(button: ShakeButton?, blocked: Boolean) {
@@ -330,13 +419,15 @@ class FishingPipelineTest {
             clearCount++
             fish = null
             bar = null
+            notes = emptyList()
+            resonance = false
             shake = null
             shakeBlocked = false
         }
     }
 
-    private class UnusedMinigameDetector : FishBarAnalyzer {
-        override fun detect(bitmap: Bitmap, spec: DetectionSpec): Pair<Fish?, Bar?> =
+    private class UnusedMinigameDetector : MinigameAnalyzer {
+        override fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation =
             error("step tests do not detect frames")
 
         override fun reset() = Unit

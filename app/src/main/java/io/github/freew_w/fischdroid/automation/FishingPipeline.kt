@@ -1,11 +1,13 @@
 package io.github.freew_w.fischdroid.automation
 
 import android.graphics.Bitmap
+import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
-import io.github.freew_w.fischdroid.detection.FishBarAnalyzer
+import io.github.freew_w.fischdroid.detection.MinigameAnalyzer
+import io.github.freew_w.fischdroid.detection.MinigameObservation
 import io.github.freew_w.fischdroid.detection.ShakeAnalyzer
 import io.github.freew_w.fischdroid.detection.ShakeButton
 
@@ -20,7 +22,7 @@ import io.github.freew_w.fischdroid.detection.ShakeButton
  * unchanged. To test the decision logic without Android, call [step] with a [FrameObservation].
  */
 class FishingPipeline(
-    private val minigameDetector: FishBarAnalyzer,
+    private val minigameDetectors: Map<RodProfile, MinigameAnalyzer>,
     private val coinsDetector: CoinsAnalyzer,
     private val shakeDetector: ShakeAnalyzer,
     private val controller: BarController,
@@ -105,16 +107,17 @@ class FishingPipeline(
         val inMinigame = !coinsDetector.isVisible(bitmap, frameWidth, frameHeight)
         val observation = if (inMinigame) {
             cachedShakeButton = null
-            val (fish, bar) = minigameDetector.detect(
-                bitmap,
-                DetectionSpec(snapshot.track, snapshot.fishColor),
-            )
+            val observation = minigameDetectors[snapshot.rodProfile]
+                ?.detect(bitmap, DetectionSpec(snapshot.track, snapshot.fishColor))
+                ?: MinigameObservation()
             FrameObservation(
                 inMinigame = true,
                 frameWidth = frameWidth,
                 frameHeight = frameHeight,
-                fish = fish,
-                bar = bar,
+                fish = observation.fish,
+                bar = observation.bar,
+                notes = observation.notes,
+                resonance = observation.resonance,
             )
         } else {
             if (now - lastShakeScanMs >= SHAKE_SCAN_INTERVAL_MS) {
@@ -185,7 +188,7 @@ class FishingPipeline(
     /** Drops everything tied to the phase that is ending: controller history and scan caches. */
     private fun resetTransientState() {
         controller.reset()
-        minigameDetector.reset()
+        minigameDetectors.values.forEach { it.reset() }
         cachedShakeButton = null
         lastShakeScanMs = 0L
     }
@@ -200,18 +203,47 @@ class FishingPipeline(
         }
 
         hud.showShake(null)
-        hud.showMinigame(observation.fish, observation.bar)
+        hud.showMinigame(
+            observation.fish,
+            observation.bar,
+            observation.notes,
+            observation.resonance,
+        )
 
-        val fish = observation.fish
+        val targetX = targetX(observation, snapshot)
         val bar = observation.bar
-        val hold = if (fish != null && bar != null) {
+        val hold = if (targetX != null && bar != null) {
             lastInteractionMs = nowMs
-            controller.decide(fish, bar, nowMs, snapshot.control)
+            controller.decide(
+                targetX,
+                bar,
+                nowMs,
+                snapshot.control,
+                targetJumpThreshold = snapshot.track.width * 0.05f,
+            )
         } else {
             null
         }
         gestures.setHolding(hold == true, observation.centerX, observation.centerY)
     }
+
+    /** The x the bar should chase for this rod profile. */
+    private fun targetX(observation: FrameObservation, snapshot: Settings): Float? =
+        when (snapshot.rodProfile) {
+            RodProfile.GENERIC -> observation.fish?.x?.toFloat()
+
+            // Pinion Aria: catch notes first; in Resonance the fish follows the bar, so the fish
+            // marker is not a useful target and the bar waits in the middle of the track.
+            RodProfile.PINION_ARIA -> {
+                val note = observation.notes.maxByOrNull { it.y }
+                when {
+                    note != null -> note.x.toFloat()
+                    observation.resonance ->
+                        snapshot.track.x + snapshot.track.width / 2f
+                    else -> observation.fish?.x?.toFloat()
+                }
+            }
+        }
 
     private fun leaveMinigame(observation: FrameObservation, nowMs: Long) {
         resetTransientState()

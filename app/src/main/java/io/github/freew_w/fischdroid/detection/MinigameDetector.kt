@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  * ties between candidate bars. Keep one instance per capture session and call [reset] whenever
  * automation stops or the game leaves the minigame.
  */
-class MinigameDetector : FishBarAnalyzer {
+class MinigameDetector : MinigameAnalyzer {
     private companion object {
         const val WIDTH_TOLERANCE = 4
         const val NEXT_FISH_SCAN_RANGE_OFFSET = 20
@@ -151,7 +151,7 @@ class MinigameDetector : FishBarAnalyzer {
     Narrow the next scan around the previous fish and bar positions
     Return the fish and bar
      */
-    override fun detect(bitmap: Bitmap, spec: DetectionSpec): Pair<Fish?, Bar?> {
+    override fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation {
         val fishScanX1 =
             lastFish?.let { max(it.x - NEXT_FISH_SCAN_RANGE_OFFSET, spec.x1Iter) } ?: spec.x1Iter
         val fishScanX2 =
@@ -175,7 +175,7 @@ class MinigameDetector : FishBarAnalyzer {
             .map { it.center })?.let { Bar(it - spec.barWidth / 2, it + spec.barWidth / 2) }
         lastBar = bar
 
-        return fish to bar
+        return MinigameObservation(fish = fish, bar = bar)
     }
 
     override fun reset() {

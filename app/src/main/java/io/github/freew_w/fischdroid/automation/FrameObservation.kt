@@ -2,6 +2,7 @@ package io.github.freew_w.fischdroid.automation
 
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
+import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
 
 /**
@@ -17,6 +18,8 @@ data class FrameObservation(
     val frameHeight: Int,
     val fish: Fish? = null,
     val bar: Bar? = null,
+    val notes: List<Note> = emptyList(),
+    val resonance: Boolean = false,
     val shakeButton: ShakeButton? = null,
 ) {
     /** The cast press and minigame hold point: the frame centre, never on a game control. */
