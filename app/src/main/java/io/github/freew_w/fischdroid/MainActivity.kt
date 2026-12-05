@@ -23,12 +23,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
+import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.services.ScreenCaptureService
 import io.github.freew_w.fischdroid.services.TapService
 import io.github.freew_w.fischdroid.setup.SetupActivity
@@ -267,6 +269,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateConfigUi() {
         syncRodProfileDropdown(this)
+
+        // Pinion Aria finds the bar from its borders, so the generic bar-width control is unused.
+        findViewById<View>(R.id.til_rod_control).isVisible =
+            Config.rodProfile != RodProfile.PINION_ARIA
 
         // The fish color card
         val color = Config.fishColor
