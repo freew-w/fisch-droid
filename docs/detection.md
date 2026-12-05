@@ -64,8 +64,9 @@ fixed-width edge pairing.
   appear while the bird's static decorative notes are ignored.
 - Resonance: mean of the bottom band (`10-90%` x, `86-97%` y, below the track) has `avgB > 95`,
   `avgR > 50`, `avgB - avgR > 20` and `avgB > avgG`.
-- The HUD draws note rings at their real frame coordinates and a `RESONANCE` label at the top when
-  the state is detected.
+- The HUD draws notes as filled primary dots with `on-primary` outlines at their real frame
+  coordinates and puts the `RESONANCE` label just right of the track, vertically centred on it,
+  when the state is detected.
 
 ## `BarController` (raw PD)
 

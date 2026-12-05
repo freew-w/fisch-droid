@@ -147,6 +147,14 @@ class TapService : AccessibilityService(), GestureSink {
                 val track = Config.trackRegion
                 track.y + track.height / 2f - HUD_OFFSET_PX
             },
+            trackRight = {
+                val track = Config.trackRegion
+                (track.x + track.width).toFloat()
+            },
+            trackCenterY = {
+                val track = Config.trackRegion
+                track.y + track.height / 2f
+            },
             isRunning = { Orchestrator.isRunning },
             onToggle = { Orchestrator.toggle() },
         )

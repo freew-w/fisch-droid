@@ -29,57 +29,66 @@ import io.github.freew_w.fischdroid.detection.ShakeButton
 class DetectionHud(
     private val service: AccessibilityService,
     private val drawY: () -> Float,
+    private val trackRight: () -> Float,
+    private val trackCenterY: () -> Float,
 ) : DetectionHudSink {
     private class HudView(
         context: Context,
         private val drawY: () -> Float,
+        private val trackRight: () -> Float,
+        private val trackCenterY: () -> Float,
     ) : View(context) {
         private val density = resources.displayMetrics.density
 
         private fun dp(value: Float): Float = value * density
 
         private val barHeight = dp(8f)
+        private val barStroke = dp(2f)
         private val fishRadius = dp(6f)
-        private val fishHaloStroke = dp(1f)
+        private val fishHaloStroke = dp(2f)
+        private val fishStroke = dp(2f)
         private val shakeStroke = dp(3f)
-        private val shakeHaloStroke = dp(6f)
-        private val dotRadius = dp(3f)
         private val noteRadius = dp(7f)
         private val noteHaloStroke = dp(2f)
         private val noteStroke = dp(2f)
 
         private val secondary = ContextCompat.getColor(context, R.color.md_secondary)
+        private val onSecondary = ContextCompat.getColor(context, R.color.md_on_secondary)
         private val primary = ContextCompat.getColor(context, R.color.md_primary)
-        private val tertiary = ContextCompat.getColor(context, R.color.md_tertiary)
+        private val onPrimary = ContextCompat.getColor(context, R.color.md_on_primary)
+        private val surface = ContextCompat.getColor(context, R.color.md_surface)
+        private val onSurface = ContextCompat.getColor(context, R.color.md_on_surface)
         private val error = ContextCompat.getColor(context, R.color.md_error)
         private val resonanceText = context.getString(R.string.hud_resonance)
         private val resonanceTextSize = dp(18f)
-        private val halo = ColorUtils.setAlphaComponent(
-            ContextCompat.getColor(context, R.color.md_inverse_surface), 140
-        )
+        private val halo = ColorUtils.setAlphaComponent(surface, 180)
 
         private val barHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = halo
             style = Paint.Style.FILL
         }
-        private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val barFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = secondary
             style = Paint.Style.FILL
+        }
+        private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = onSecondary
+            style = Paint.Style.STROKE
+            strokeWidth = barStroke
         }
         private val fishHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = halo
             style = Paint.Style.STROKE
             strokeWidth = fishHaloStroke
         }
-        private val fishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val fishFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = primary
             style = Paint.Style.FILL
         }
-        private val shakeHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = halo
+        private val fishPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = onPrimary
             style = Paint.Style.STROKE
-            strokeWidth = shakeHaloStroke
-            strokeCap = Paint.Cap.ROUND
+            strokeWidth = fishStroke
         }
         private val shakePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = secondary
@@ -87,33 +96,33 @@ class DetectionHud(
             strokeWidth = shakeStroke
             strokeCap = Paint.Cap.ROUND
         }
-        private val shakeCenterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = secondary
-            style = Paint.Style.FILL
-        }
         private val noteHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = halo
             style = Paint.Style.STROKE
             strokeWidth = noteHaloStroke
         }
+        private val noteFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primary
+            style = Paint.Style.FILL
+        }
         private val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = tertiary
+            color = onPrimary
             style = Paint.Style.STROKE
             strokeWidth = noteStroke
         }
         private val resonanceTextHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ColorUtils.setAlphaComponent(halo, 220)
+            color = halo
             style = Paint.Style.STROKE
-            strokeWidth = dp(4f)
+            strokeWidth = dp(2f)
             textSize = resonanceTextSize
-            textAlign = Paint.Align.CENTER
+            textAlign = Paint.Align.LEFT
             typeface = Typeface.DEFAULT_BOLD
         }
         private val resonanceTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ContextCompat.getColor(context, R.color.hud_resonance)
+            color = onSurface
             style = Paint.Style.FILL
             textSize = resonanceTextSize
-            textAlign = Paint.Align.CENTER
+            textAlign = Paint.Align.LEFT
             typeface = Typeface.DEFAULT_BOLD
         }
 
@@ -127,10 +136,6 @@ class DetectionHud(
             strokeWidth = shakeStroke
             strokeCap = Paint.Cap.ROUND
             pathEffect = DashPathEffect(floatArrayOf(dp(8f), dp(6f)), 0f)
-        }
-        private val shakeBlockedCenterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = error
-            style = Paint.Style.FILL
         }
 
         var fish: Fish? = null
@@ -158,9 +163,12 @@ class DetectionHud(
             val haloPad = dp(2f)
 
             if (resonance) {
-                val baseline = height * 0.10f
-                canvas.drawText(resonanceText, width / 2f, baseline, resonanceTextHaloPaint)
-                canvas.drawText(resonanceText, width / 2f, baseline, resonanceTextPaint)
+                val textWidth = resonanceTextPaint.measureText(resonanceText)
+                val x = minOf(trackRight() + dp(16f), width - textWidth - dp(8f))
+                val metrics = resonanceTextPaint.fontMetrics
+                val baseline = trackCenterY() - (metrics.ascent + metrics.descent) / 2f
+                canvas.drawText(resonanceText, x, baseline, resonanceTextHaloPaint)
+                canvas.drawText(resonanceText, x, baseline, resonanceTextPaint)
             }
 
             // Halos go down first so each theme-coloured marker keeps a contrasting edge
@@ -185,6 +193,15 @@ class DetectionHud(
                     centerY + barRadius,
                     barRadius,
                     barRadius,
+                    barFillPaint,
+                )
+                canvas.drawRoundRect(
+                    it.x1.toFloat(),
+                    centerY - barRadius,
+                    it.x2.toFloat(),
+                    centerY + barRadius,
+                    barRadius,
+                    barRadius,
                     barPaint,
                 )
             }
@@ -193,6 +210,7 @@ class DetectionHud(
                 canvas.drawCircle(
                     it.x.toFloat(), centerY, fishRadius + fishHaloStroke, fishHaloPaint
                 )
+                canvas.drawCircle(it.x.toFloat(), centerY, fishRadius, fishFillPaint)
                 canvas.drawCircle(it.x.toFloat(), centerY, fishRadius, fishPaint)
             }
 
@@ -200,6 +218,7 @@ class DetectionHud(
                 val x = note.x.toFloat()
                 val y = note.y.toFloat()
                 canvas.drawCircle(x, y, noteRadius + noteHaloStroke, noteHaloPaint)
+                canvas.drawCircle(x, y, noteRadius, noteFillPaint)
                 canvas.drawCircle(x, y, noteRadius, notePaint)
             }
 
@@ -208,10 +227,7 @@ class DetectionHud(
                 val y = it.centerY.toFloat()
                 val radius = it.radius.toFloat()
                 val ringPaint = if (shakeBlocked) shakeBlockedPaint else shakePaint
-                val dotPaint = if (shakeBlocked) shakeBlockedCenterPaint else shakeCenterPaint
-                canvas.drawCircle(centerX, y, radius, shakeHaloPaint)
                 canvas.drawCircle(centerX, y, radius, ringPaint)
-                canvas.drawCircle(centerX, y, dotRadius, dotPaint)
             }
         }
     }
@@ -233,7 +249,7 @@ class DetectionHud(
     fun show() {
         if (hudView != null) return
 
-        val view = HudView(service, drawY).apply {
+        val view = HudView(service, drawY, trackRight, trackCenterY).apply {
             isClickable = false
             isFocusable = false
         }

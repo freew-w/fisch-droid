@@ -20,8 +20,6 @@
     <color name="md_tertiary_container">#FFDDB8</color>
     <color name="md_on_tertiary_container">#2C1600</color>
 
-    <!-- Debug-overlay text colour for the Pinion Aria Resonance label. -->
-    <color name="hud_resonance">#B29AFF</color>
 
     <color name="md_error">#BA1A1A</color>
     <color name="md_on_error">#FFFFFF</color>
