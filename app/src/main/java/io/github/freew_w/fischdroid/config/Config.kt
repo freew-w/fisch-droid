@@ -44,11 +44,11 @@ object Config {
         set(value) = prefs.edit { putFloat(KEY_ROD_CONTROL, value) }
 
     var positionGain: Float
-        get() = prefs.getFloat(KEY_POSITION_GAIN, 4f)
+        get() = prefs.getFloat(KEY_POSITION_GAIN, 1f)
         set(value) = prefs.edit { putFloat(KEY_POSITION_GAIN, value) }
 
     var velocityGain: Float
-        get() = prefs.getFloat(KEY_VELOCITY_GAIN, 3.2f)
+        get() = prefs.getFloat(KEY_VELOCITY_GAIN, 0.5f)
         set(value) = prefs.edit { putFloat(KEY_VELOCITY_GAIN, value) }
 
     /**

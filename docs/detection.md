@@ -79,7 +79,7 @@ bar's current centre in Resonance for `PINION_ARIA`. `decide(targetX, ...)` rese
 target jumps more than `track.width * 0.05`, so switching from a fish to a note is displacement,
 not a derivative spike.
 
-- Defaults are 4.0 and 3.2.
+- Defaults are 1.0 and 0.5.
 - Holds when `u > 0`, releases otherwise; no switching band or hysteresis.
 - 3-sample warm-up; `reset()` on session and minigame transitions.
 - No bar smoothing, motion model, or prediction.
