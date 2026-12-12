@@ -152,20 +152,12 @@ class TapService : AccessibilityService(), GestureSink {
         overlayHost?.hide()
         Config.removePreferenceListener(configListener)
         Config.addPreferenceListener(configListener)
+        val trackMidY = { Config.trackRegion.let { it.y + it.height / 2f } }
         val overlays = OverlayHost(
             service = this,
-            drawY = {
-                val track = Config.trackRegion
-                track.y + track.height / 2f - HUD_OFFSET_PX
-            },
-            trackRight = {
-                val track = Config.trackRegion
-                (track.x + track.width).toFloat()
-            },
-            trackCenterY = {
-                val track = Config.trackRegion
-                track.y + track.height / 2f
-            },
+            drawY = { trackMidY() - HUD_OFFSET_PX },
+            trackRight = { Config.trackRegion.let { (it.x + it.width).toFloat() } },
+            trackCenterY = trackMidY,
             isRunning = { Orchestrator.isRunning },
             onToggle = { Orchestrator.toggle() },
             hudVisible = { Config.showDetectionOverlay },
