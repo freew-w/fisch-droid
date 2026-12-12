@@ -32,8 +32,8 @@ class FishingPipeline(
     private val clock: Clock = RealClock,
 ) {
     private companion object {
-        const val CAST_AFTER_MS = 1000L
-        const val CAST_DURATION_MS = 500L
+        const val CAST_AFTER_MS = 300L
+        const val CAST_DURATION_MS = 300L
 
         /**
          * How often a shake sighting is re-scanned, and so how often one is tapped: a detected
