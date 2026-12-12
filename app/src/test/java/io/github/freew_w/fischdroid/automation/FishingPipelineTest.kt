@@ -59,18 +59,18 @@ class FishingPipelineTest {
         pipeline.step(frame(), settings, nowMs = 2_000L)
 
         assertEquals(GameState.SEARCHING, pipeline.currentState)
-        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
+        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, CAST_DURATION_MS)), gestures.presses)
     }
 
     @Test
-    fun repeatCastsKeepTheOneSecondCadence() {
+    fun repeatCastsKeepTheCastCadence() {
         pipeline.start()
         pipeline.step(frame(), settings, nowMs = 2_000L)
 
-        pipeline.step(frame(), settings, nowMs = 2_500L)
+        pipeline.step(frame(), settings, nowMs = 2_150L)
         assertEquals("no cast before a full cadence elapsed", 1, gestures.presses.size)
 
-        pipeline.step(frame(), settings, nowMs = 3_000L)
+        pipeline.step(frame(), settings, nowMs = 2_300L)
         assertEquals(2, gestures.presses.size)
     }
 
@@ -105,7 +105,7 @@ class FishingPipelineTest {
             3,
             gestures.presses.size
         )
-        assertEquals(Triple(CENTRE_X, CENTRE_Y, 500L), gestures.presses.last())
+        assertEquals(Triple(CENTRE_X, CENTRE_Y, CAST_DURATION_MS), gestures.presses.last())
     }
 
     @Test
@@ -135,11 +135,11 @@ class FishingPipelineTest {
 
         // The triangle sits on screen permanently, so a sighting over it must never push the cast
         // cadence back — otherwise the macro would never cast at all.
-        pipeline.step(frame(shakeButton = button), settings, 500L)
+        pipeline.step(frame(shakeButton = button), settings, 100L)
         assertTrue(gestures.presses.isEmpty())
 
-        pipeline.step(frame(shakeButton = button), settings, 1_000L)
-        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
+        pipeline.step(frame(shakeButton = button), settings, 400L)
+        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, CAST_DURATION_MS)), gestures.presses)
     }
 
     @Test
@@ -294,11 +294,11 @@ class FishingPipelineTest {
         assertEquals(false, gestures.holds.last())
         assertTrue("no cast on the closing screen", gestures.presses.isEmpty())
 
-        pipeline.step(frame(), settings, 3_000L)
+        pipeline.step(frame(), settings, 2_300L)
         assertEquals("the cadence restarts when the minigame ended", 0, gestures.presses.size)
 
-        pipeline.step(frame(), settings, 3_100L)
-        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, 500L)), gestures.presses)
+        pipeline.step(frame(), settings, 2_400L)
+        assertEquals(listOf(Triple(CENTRE_X, CENTRE_Y, CAST_DURATION_MS)), gestures.presses)
     }
 
     @Test
@@ -465,6 +465,9 @@ class FishingPipelineTest {
         const val FRAME_HEIGHT = 1080
         const val CENTRE_X = FRAME_WIDTH / 2
         const val CENTRE_Y = FRAME_HEIGHT / 2
+
+        /** Pins the cast length the pipeline sends; the pipeline keeps its own constant. */
+        const val CAST_DURATION_MS = 300L
 
         /** A hotbar-centre control, low on the screen and away from the frame centre. */
         const val BLOCKED_X = 800
