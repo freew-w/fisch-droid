@@ -47,7 +47,7 @@ Use M3 components and theme attributes, not ad-hoc colors.
 - `MainActivity` opens `SetupWizardActivity` on first launch while `isSetupComplete` is false, i.e.
   `!Config.trackRegion.isEmpty && !Config.blockedRegion.isEmpty`; so an install without both regions
   always lands in the wizard, which cannot be skipped — its only ways out are back (nothing stored)
-  and the final Next, which validates both regions before writing them. `PixelRegion.isEmpty` (width
+  and the final Finish, which validates both regions before writing them. `PixelRegion.isEmpty` (width
   or height <= 0) is "not picked", and `contains` is false then.
 - After the wizard `MainActivity` requests `POST_NOTIFICATIONS` on Android 13+, then MediaProjection
   consent; accepting starts `ScreenCaptureService`. Capture is gated on accessibility:

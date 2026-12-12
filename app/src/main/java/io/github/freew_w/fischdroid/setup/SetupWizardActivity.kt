@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid.setup
 
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
@@ -17,9 +16,10 @@ import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.ui.padBySystemBars
 
 /**
- * First-run, four-step setup. Writes the picked values to [Config]; setup counts as complete once
- * both regions are stored there, so the wizard is skipped on later launches. It can be reopened
- * from the main screen at any time.
+ * First-run, three-step setup. Writes the picked regions to [Config]; setup counts as complete once
+ * both are stored there, so the wizard is skipped on later launches. It can be reopened from the
+ * main screen at any time. The fish line color keeps its [Config] default (see the color card on the
+ * main screen for the per-device override).
  */
 class SetupWizardActivity : AppCompatActivity() {
 
@@ -27,11 +27,9 @@ class SetupWizardActivity : AppCompatActivity() {
         private const val STEP_WELCOME = 0
         private const val STEP_BLOCKED = 1
         private const val STEP_REGION = 2
-        private const val STEP_COLOR = 3
-        private const val STEP_COUNT = 4
+        private const val STEP_COUNT = 3
 
         private const val KEY_STEP = "step"
-        private const val KEY_COLOR = "color"
     }
 
     private lateinit var progress: LinearProgressIndicator
@@ -39,18 +37,14 @@ class SetupWizardActivity : AppCompatActivity() {
     private lateinit var stepWelcome: View
     private lateinit var stepBlocked: View
     private lateinit var stepRegion: View
-    private lateinit var stepColor: View
     private lateinit var backButton: MaterialButton
     private lateinit var nextButton: MaterialButton
     private lateinit var blockedStatus: TextView
     private lateinit var blockedError: TextView
     private lateinit var regionStatus: TextView
     private lateinit var regionError: TextView
-    private lateinit var colorSwatch: View
-    private lateinit var colorHex: TextView
 
     private var step = STEP_WELCOME
-    private var selectedColor = 0
     private var blockedRegion = PixelRegion(0, 0, 0, 0)
     private var trackRegion = PixelRegion(0, 0, 0, 0)
 
@@ -80,16 +74,6 @@ class SetupWizardActivity : AppCompatActivity() {
         updateTrackUi(picked = true)
     }
 
-    private val pickColor = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode != RESULT_OK) return@registerForActivityResult
-        val values = SetupActivity.results(result.data) ?: return@registerForActivityResult
-        if (!values.containsKey(SetupActivity.FIELD_ID_FISH_COLOR)) return@registerForActivityResult
-        selectedColor = values.getInt(SetupActivity.FIELD_ID_FISH_COLOR)
-        updateColorUi()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -102,25 +86,20 @@ class SetupWizardActivity : AppCompatActivity() {
         stepWelcome = findViewById(R.id.step_welcome)
         stepBlocked = findViewById(R.id.step_blocked)
         stepRegion = findViewById(R.id.step_region)
-        stepColor = findViewById(R.id.step_color)
         backButton = findViewById(R.id.btn_wizard_back)
         nextButton = findViewById(R.id.btn_wizard_next)
         blockedStatus = findViewById(R.id.tv_wizard_blocked_status)
         blockedError = findViewById(R.id.tv_wizard_blocked_error)
         regionStatus = findViewById(R.id.tv_wizard_region_status)
         regionError = findViewById(R.id.tv_wizard_region_error)
-        colorSwatch = findViewById(R.id.wizard_color_swatch)
-        colorHex = findViewById(R.id.tv_wizard_color_hex)
 
         progress.max = STEP_COUNT
-        selectedColor = savedInstanceState?.getInt(KEY_COLOR, Config.fishColor) ?: Config.fishColor
 
         blockedRegion = Config.blockedRegion
         updateBlockedUi()
 
         trackRegion = Config.trackRegion
         updateTrackUi(picked = false)
-        updateColorUi()
 
         val toolbar = findViewById<MaterialToolbar>(R.id.wizard_toolbar)
         toolbar.setNavigationOnClickListener { finish() }
@@ -132,7 +111,6 @@ class SetupWizardActivity : AppCompatActivity() {
             when (step) {
                 STEP_WELCOME -> showStep(STEP_BLOCKED)
                 STEP_BLOCKED -> if (validateRegion(blockedRegion, blockedError)) showStep(STEP_REGION)
-                STEP_REGION -> if (validateRegion(trackRegion, regionError)) showStep(STEP_COLOR)
                 else -> finishWizard()
             }
         }
@@ -162,44 +140,25 @@ class SetupWizardActivity : AppCompatActivity() {
                 )
             )
         }
-        findViewById<View>(R.id.btn_wizard_pick_color).setOnClickListener {
-            pickColor.launch(
-                SetupActivity.intent(
-                    this,
-                    SetupField.color(
-                        SetupActivity.FIELD_ID_FISH_COLOR,
-                        getString(R.string.setup_field_color),
-                        selectedColor,
-                    ),
-                )
-            )
-        }
-
         showStep(savedInstanceState?.getInt(KEY_STEP, STEP_WELCOME) ?: STEP_WELCOME)
     }
 
     private fun showStep(newStep: Int) {
-        step = newStep.coerceIn(STEP_WELCOME, STEP_COLOR)
+        step = newStep.coerceIn(STEP_WELCOME, STEP_REGION)
         stepWelcome.isVisible = step == STEP_WELCOME
         stepBlocked.isVisible = step == STEP_BLOCKED
         stepRegion.isVisible = step == STEP_REGION
-        stepColor.isVisible = step == STEP_COLOR
         progress.setProgressCompat(step + 1, true)
         stepLabel.text = getString(R.string.wizard_step_label, step + 1, STEP_COUNT)
         backButton.isVisible = step > STEP_WELCOME
 
-        if (step == STEP_COLOR) {
+        if (step == STEP_REGION) {
             nextButton.setText(R.string.action_finish)
             nextButton.setIconResource(R.drawable.ic_check)
         } else {
             nextButton.setText(R.string.action_next)
             nextButton.setIconResource(R.drawable.ic_arrow_right)
         }
-    }
-
-    private fun updateColorUi() {
-        colorHex.text = selectedColor.toHexColor()
-        colorSwatch.backgroundTintList = ColorStateList.valueOf(selectedColor)
     }
 
     private fun updateBlockedUi() {
@@ -253,7 +212,6 @@ class SetupWizardActivity : AppCompatActivity() {
 
         Config.blockedRegion = blockedRegion
         Config.trackRegion = trackRegion
-        Config.fishColor = selectedColor
 
         setResult(RESULT_OK)
         finish()
@@ -262,6 +220,5 @@ class SetupWizardActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_STEP, step)
-        outState.putInt(KEY_COLOR, selectedColor)
     }
 }

@@ -25,7 +25,7 @@ Fisch or its developers (see [Disclaimer](#disclaimer)).
 1. Download `fisch-droid-<version>.apk` from [Releases](../../releases) and install it (allow
    unknown apps).
 2. Launch the app and finish the wizard: enable accessibility, pick the **track region** (fish +
-   catch bar strip) and the **blocked region** (open-inventory triangle), sample the fish colour.
+   catch bar strip) and the **blocked region** (open-inventory triangle).
 3. Start capture on the main screen, accept the MediaProjection prompt, then start the macro.
 
 Regions are a pixel calibration of one landscape screen — re-pick them on a device with a different

@@ -25,7 +25,7 @@
         android:layout_marginStart="@dimen/screen_padding"
         android:layout_marginTop="@dimen/space_xs"
         android:layout_marginEnd="@dimen/screen_padding"
-        android:max="4"
+        android:max="3"
         app:indicatorColor="?attr/colorPrimary"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -118,14 +118,6 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_s"
                             android:text="@string/wizard_bullet_region"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                            android:textColor="?attr/colorOnSurface" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_s"
-                            android:text="@string/wizard_bullet_color"
                             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                             android:textColor="?attr/colorOnSurface" />
 
@@ -263,67 +255,6 @@
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                         android:textColor="?attr/colorError"
                         android:visibility="gone" />
-                </LinearLayout>
-
-                <!-- Step 4: fish line color -->
-                <LinearLayout
-                    android:id="@+id/step_color"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/wizard_color_title"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
-                        android:textColor="?attr/colorOnSurface" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_s"
-                        android:text="@string/wizard_color_body"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_l"
-                        android:baselineAligned="false"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <View
-                            android:id="@+id/wizard_color_swatch"
-                            android:layout_width="@dimen/color_swatch"
-                            android:layout_height="@dimen/color_swatch"
-                            android:background="@drawable/bg_color_swatch"
-                            android:contentDescription="@string/color_swatch_desc" />
-
-                        <TextView
-                            android:id="@+id/tv_wizard_color_hex"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_l"
-                            android:layout_weight="1"
-                            android:fontFamily="monospace"
-                            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                            android:textColor="?attr/colorOnSurface"
-                            tools:text="#434B5B" />
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_wizard_pick_color"
-                        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_l"
-                        android:text="@string/wizard_pick_color"
-                        app:icon="@drawable/ic_palette"
-                        app:iconGravity="textStart" />
                 </LinearLayout>
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>

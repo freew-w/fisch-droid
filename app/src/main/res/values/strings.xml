@@ -61,10 +61,9 @@
     <!-- First-run wizard -->
     <string name="wizard_step_label">Step %1$d of %2$d</string>
     <string name="wizard_welcome_title">Welcome aboard</string>
-    <string name="wizard_welcome_body">Three quick settings and Fisch Droid can take over the fishing minigame. You can change everything later.</string>
+    <string name="wizard_welcome_body">Two quick settings and Fisch Droid can take over the fishing minigame. You can change everything later.</string>
     <string name="wizard_bullet_blocked">Mark the open-inventory button as a blocked region.</string>
     <string name="wizard_bullet_region">Pick the track that contains the fish and catch bar.</string>
-    <string name="wizard_bullet_color">Sample the fish line color from a screenshot.</string>
     <string name="wizard_bullet_access">Enable accessibility so Fisch Droid can tap for you.</string>
     <string name="wizard_blocked_title">Blocked region</string>
     <string name="wizard_blocked_body">The triangle above the hotbar (and its “Touch To Open” label) opens your inventory — a stray tap there swallows every cast, so pick a region that covers it with about 100 px of margin on both sides. Also turn the in-game cast button off: Fisch Droid taps the middle of the screen.</string>
@@ -74,9 +73,6 @@
     <string name="wizard_region_status">Current region: %1$d, %2$d · %3$d × %4$d</string>
     <string name="wizard_region_picked">Region picked: %1$d, %2$d · %3$d × %4$d</string>
     <string name="wizard_region_invalid">Pick the track region from an image first</string>
-    <string name="wizard_color_title">Fish line color</string>
-    <string name="wizard_color_body">Sample the exact color of the fish marker. A precise color keeps other bright pixels from being mistaken for the fish.</string>
-    <string name="wizard_pick_color">Sample color from image</string>
 
     <!-- Full-screen setup widget -->
     <string name="setup_title">Setup widget</string>
