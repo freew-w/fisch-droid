@@ -5,7 +5,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Detector for the Pinion Aria rod.
+ * Detector for the Pinion's Aria rod.
  *
  * The rod changes the bar's width with its Control stat, so the bar cannot be found with the
  * generic detector's fixed-width edge pairing. Instead both of its tall vertical borders are

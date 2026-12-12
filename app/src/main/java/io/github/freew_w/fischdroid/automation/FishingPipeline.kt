@@ -257,7 +257,7 @@ class FishingPipeline(
                 }
             }
 
-            // Pinion Aria: catch notes first; in Resonance the fish follows the bar, so the fish
+            // Pinion's Aria: catch notes first; in Resonance the fish follows the bar, so the fish
             // marker is not a useful target. With no note visible, hold the bar where it is
             // instead of drifting back to the middle of the track.
             RodProfile.PINION_ARIA -> {

@@ -16,7 +16,7 @@
 
     <string name="rod_profile_label">Rod detector</string>
     <string name="rod_profile_generic">Generic</string>
-    <string name="rod_profile_pinion_aria">Pinion Aria</string>
+    <string name="rod_profile_pinion_aria">Pinion\'s Aria</string>
     <string name="rod_profile_ruinous_oath">Ruinous Oath</string>
     <string name="rod_control_label">Rod control</string>
     <string name="position_gain_label">Position gain (kp)</string>
