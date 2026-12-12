@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
@@ -132,6 +133,14 @@ class TapService : AccessibilityService(), GestureSink {
         overlayHost?.setControlsVisible(active)
     }
 
+    /**
+     * Applies the detection-overlay switch while the service is connected. Held as a field because
+     * `SharedPreferences` keeps only a weak reference to its listeners.
+     */
+    private val configListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        overlayHost?.refreshHudVisibility()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
@@ -141,6 +150,8 @@ class TapService : AccessibilityService(), GestureSink {
         super.onServiceConnected()
 
         overlayHost?.hide()
+        Config.removePreferenceListener(configListener)
+        Config.addPreferenceListener(configListener)
         val overlays = OverlayHost(
             service = this,
             drawY = {
@@ -157,6 +168,7 @@ class TapService : AccessibilityService(), GestureSink {
             },
             isRunning = { Orchestrator.isRunning },
             onToggle = { Orchestrator.toggle() },
+            hudVisible = { Config.showDetectionOverlay },
         )
         overlays.show()
         overlayHost = overlays
@@ -168,6 +180,7 @@ class TapService : AccessibilityService(), GestureSink {
     override fun onUnbind(intent: Intent?): Boolean {
         Log.i(TAG, "onUnbind")
         ScreenCaptureService.removeStateListener(captureStateListener)
+        Config.removePreferenceListener(configListener)
         Orchestrator.detach()
         overlayHost?.hide()
         overlayHost = null
@@ -177,6 +190,7 @@ class TapService : AccessibilityService(), GestureSink {
 
     override fun onDestroy() {
         ScreenCaptureService.removeStateListener(captureStateListener)
+        Config.removePreferenceListener(configListener)
         super.onDestroy()
     }
 

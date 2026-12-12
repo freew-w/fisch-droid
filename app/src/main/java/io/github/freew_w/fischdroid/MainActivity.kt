@@ -27,6 +27,7 @@ import androidx.core.view.isVisible
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.PixelRegion
@@ -160,6 +161,11 @@ class MainActivity : AppCompatActivity() {
             idleBackgroundTint = backgroundTintList
             idleContentColor = textColors
             idleIconTint = iconTint
+        }
+
+        findViewById<MaterialSwitch>(R.id.switch_detection_overlay).apply {
+            isChecked = Config.showDetectionOverlay
+            setOnCheckedChangeListener { _, checked -> Config.showDetectionOverlay = checked }
         }
 
         findViewById<View>(R.id.btn_pick_track_region).setOnClickListener {

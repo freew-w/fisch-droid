@@ -117,7 +117,12 @@ theme attributes, not ad-hoc colors.
 - `OverlayHost` owns both overlays with one `show()`/`hide()` lifecycle. `DetectionHud` implements
   `DetectionHudSink`, coalesces identical updates (shake button plus blocked flag) and posts view
   mutations to the main thread; `FloatingControls` takes `isRunning`/`onToggle` callbacks. Both use
-  `TYPE_ACCESSIBILITY_OVERLAY`; there is no `SYSTEM_ALERT_WINDOW` permission.
+  `TYPE_ACCESSIBILITY_OVERLAY`; there is no `SYSTEM_ALERT_WINDOW` permission. `DetectionHud`'s
+  visibility follows the "Detection overlay" switch in `MainActivity`: it is stored as
+  `Config.showDetectionOverlay` (deliberately not in `Settings`, since the pipeline never reads it),
+  read through `OverlayHost`'s `hudVisible` lambda, and `TapService` registers a
+  `Config.addPreferenceListener` to re-apply it live — the listener stays a field because
+  `SharedPreferences` holds listeners weakly.
   `OverlayHost.setControlsVisible` only attaches the start/stop bubble while
   `ScreenCaptureService.isActive`, driven by `addStateListener` (registered in `onServiceConnected`,
   removed in `onUnbind`/`onDestroy`). A hidden bubble is not an overlay, so it cannot be dragged

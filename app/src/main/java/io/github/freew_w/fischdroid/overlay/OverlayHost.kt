@@ -14,6 +14,7 @@ class OverlayHost(
     trackCenterY: () -> Float,
     isRunning: () -> Boolean,
     onToggle: () -> Unit,
+    private val hudVisible: () -> Boolean = { true },
 ) {
     private val detectionHud = DetectionHud(service, drawY, trackRight, trackCenterY)
     private val controls = FloatingControls(service, isRunning, onToggle)
@@ -27,7 +28,7 @@ class OverlayHost(
 
     fun show() {
         shown = true
-        detectionHud.show()
+        syncHud()
         syncControls()
     }
 
@@ -44,6 +45,13 @@ class OverlayHost(
     fun setControlsVisible(visible: Boolean) {
         controlsVisible = visible
         syncControls()
+    }
+
+    /** Re-reads [hudVisible] after the storing toggle changed, without touching the controls. */
+    fun refreshHudVisibility() = syncHud()
+
+    private fun syncHud() {
+        if (shown && hudVisible()) detectionHud.show() else detectionHud.hide()
     }
 
     private fun syncControls() {

@@ -26,6 +26,7 @@ object Config {
     private const val KEY_FISH_COLOR = "fish_color"
     private const val KEY_ROD_PROFILE = "rod_profile"
     private const val KEY_LAST_IMAGE_URI = "last_image_uri"
+    private const val KEY_SHOW_DETECTION_OVERLAY = "show_detection_overlay"
 
     private var preferences: SharedPreferences? = null
 
@@ -92,6 +93,26 @@ object Config {
             ?.let { name -> RodProfile.entries.firstOrNull { it.name == name } }
             ?: RodProfile.GENERIC
         set(value) = prefs.edit { putString(KEY_ROD_PROFILE, value.name) }
+
+    /**
+     * Whether the accessibility HUD draws detections. Read by the overlay owner, not by the
+     * pipeline: it is a presentation switch, so it deliberately stays out of [Settings].
+     */
+    var showDetectionOverlay: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_DETECTION_OVERLAY, true)
+        set(value) = prefs.edit { putBoolean(KEY_SHOW_DETECTION_OVERLAY, value) }
+
+    /**
+     * Listens for preference writes. The overlay owner uses this to apply [showDetectionOverlay]
+     * live; keep a strong reference to [listener], `SharedPreferences` only stores it weakly.
+     */
+    fun addPreferenceListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun removePreferenceListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
 
     var lastImageUri: String?
         get() = prefs.getString(KEY_LAST_IMAGE_URI, null)

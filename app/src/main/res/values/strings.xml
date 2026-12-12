@@ -32,6 +32,7 @@
     <string name="capture_requires_accessibility">Enable the accessibility service before starting capture</string>
     <string name="section_automation_title">Automation</string>
     <string name="section_automation_body">Accessibility gestures and screen capture</string>
+    <string name="detection_overlay_label">Detection overlay</string>
     <string name="section_track_title">Track region</string>
     <string name="section_track_body">The strip that holds the fish and the catch bar</string>
     <string name="track_region_value">%1$d, %2$d · %3$d×%4$d</string>
