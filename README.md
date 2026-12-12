@@ -6,12 +6,13 @@ Fisch or its developers (see [Disclaimer](#disclaimer)).
 
 ## What it does
 
-- Casts at the frame centre once per second, and taps the shake prompt instead when it appears.
+- Casts at the frame centre every 300 ms, and taps the shake prompt instead when it appears.
 - Never taps the open-inventory triangle, so the inventory does not swallow casts.
 - Fights the fish with a PD controller holding the rod; `kp` and `kd` are tunable.
 - Picks a rod-specific detector from a drop-down: `Generic` for default rods, or `Pinion Aria`
   for its variable-width bar and falling notes.
-- Draws what it sees on an overlay, toggled by a floating bubble that appears once capture starts.
+- Draws what it sees on an accessibility overlay; the "Detection overlay" switch on the main
+  screen turns it off. A floating bubble appears once capture starts to start/stop the macro.
 
 ## Requirements
 
@@ -53,7 +54,8 @@ debug builds are unaffected either way.
 ## Docs
 
 `AGENTS.md` (layout, runtime wiring, invariants), `docs/detection.md` (detector thresholds),
-`DESIGN.md` (Material 3 baseline).
+`docs/pipeline.md` (state machine), `docs/gestures.md` (gesture dispatch, overlays),
+`docs/release.md` (signing, R8), `DESIGN.md` (Material 3 baseline).
 
 ## Disclaimer
 

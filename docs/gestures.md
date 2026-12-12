@@ -1,0 +1,57 @@
+# Gesture dispatch and overlays
+
+The detail behind `services/TapService.kt`. `AGENTS.md` keeps only the layout and the
+cross-cutting rules; this file is the reference for how a hold is kept alive.
+
+## Lifecycle
+
+`TapService.onServiceConnected` creates the `OverlayHost`, calls
+`Orchestrator.attach(this, overlays.hud)` and starts the overlays; `onUnbind` calls
+`Orchestrator.detach()` and hides them. `Orchestrator` builds the `FishingPipeline` with one
+minigame analyzer per `RodProfile` plus the real detectors/controller and `Config::snapshot`,
+exposing `processFrame`/`toggle`/`isRunning`. Before attach, `processFrame` is a no-op (defensive
+only; capture cannot start first).
+
+The accessibility service must be enabled manually before overlays or gestures work.
+`TapService.isEnabled(context)` reads the system's enabled-service list; capture, the capture
+button and the launch helpers all gate on it.
+
+## Hold mechanics
+
+`setHolding` holds via one continued accessibility stroke in 20 ms segments, alternating the
+endpoint by 1 px because a zero-motion continuation produces no event and is reported as
+cancelled. Release sends a final 1 ms segment with `willContinue = false`.
+
+A fresh stroke starts its path on the hold point, because path start is where `ACTION_DOWN` lands.
+`setHolding`/`press` come from the worker thread, so requests and hold state marshal to the main
+thread; `press` is the finite-tap API for shakes and casts.
+
+A continuation must only be dispatched after the previous segment's result callback: the
+dispatcher records the touch point when the system processes the gesture, so an earlier
+continuation is rejected and the still queued `ACTION_DOWN` is removed — the game receives no
+touch at all (see `holdCallback`/`gesture`).
+
+A fresh `ACTION_DOWN` also waits `MIN_RELEASE_GAP_MS` (60 ms) after the previous `ACTION_UP`: the
+controller toggles faster than a screen refresh, and a game that gets the pair in one input frame
+can apply the release after the press (or drop the press), then ignore every `ACTION_MOVE` for the
+rest of the minigame while `dispatchGesture` still reports success and the system pointer stays
+down. That failure is invisible here, so the gap is the only defence — do not re-press from the
+release's own callback.
+
+## Overlay placement
+
+The HUD's Y is `trackRegion.y + trackRegion.height / 2 - 150 px` (`HUD_OFFSET_PX`) in
+`TapService`. `OverlayHost` owns both overlays with one `show()`/`hide()` lifecycle;
+`DetectionHud` implements `DetectionHudSink`, coalesces identical updates (shake button plus
+blocked flag) and posts view mutations to the main thread; `FloatingControls` takes
+`isRunning`/`onToggle` callbacks. Both use `TYPE_ACCESSIBILITY_OVERLAY`; there is no
+`SYSTEM_ALERT_WINDOW` permission.
+
+`DetectionHud`'s visibility follows the "Detection overlay" switch in `MainActivity`: it is
+stored as `Config.showDetectionOverlay` (deliberately not in `Settings`, since the pipeline never
+reads it), read through `OverlayHost`'s `hudVisible` lambda, and `TapService` registers a
+`Config.addPreferenceListener` to re-apply it live — the listener stays a field because
+`SharedPreferences` holds listeners weakly. `OverlayHost.setControlsVisible` only attaches the
+start/stop bubble while `ScreenCaptureService.isActive`, driven by `addStateListener` (registered
+in `onServiceConnected`, removed in `onUnbind`/`onDestroy`). A hidden bubble is not an overlay, so
+it cannot be dragged until capture starts.
