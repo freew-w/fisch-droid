@@ -9,10 +9,6 @@ local.properties
 # Android Studio / IntelliJ
 .idea/
 *.iml
-captures/
-
-# Debug screenshots and scratch files
-/Pictures
 
 # Signing material and secrets
 *.jks
@@ -31,8 +27,3 @@ signing.properties
 # OS files
 .DS_Store
 Thumbs.db
-/note
-/.devenv
-/devenv.yaml
-/devenv.nix
-/devenv.lock
