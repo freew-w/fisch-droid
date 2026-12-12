@@ -23,7 +23,6 @@ class MinigameDetector : MinigameAnalyzer {
         const val FISH_COLOR_TOLERANCE = 5
     }
 
-    // Runtime variables
     private val lab1 = DoubleArray(3)
     private val lab2 = DoubleArray(3)
     private var lastFish: Fish? = null

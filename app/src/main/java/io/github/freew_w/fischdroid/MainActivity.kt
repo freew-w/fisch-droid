@@ -280,7 +280,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.til_rod_control).isVisible =
             Config.rodProfile != RodProfile.PINION_ARIA
 
-        // The fish color card
         val color = Config.fishColor
         findViewById<View>(R.id.fish_color_swatch).backgroundTintList =
             ColorStateList.valueOf(color)
@@ -306,7 +305,6 @@ class MainActivity : AppCompatActivity() {
             track.height,
         )
 
-        // The minigame fields
         boundFields.forEach { (view, get) ->
             view.setText(get().toString())
         }
