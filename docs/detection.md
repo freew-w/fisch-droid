@@ -68,16 +68,45 @@ fixed-width edge pairing.
   coordinates and puts the `RESONANCE` label just right of the track, vertically centred on it,
   when the state is detected.
 
+## `RuinousOathDetector` (stateful, special rod)
+
+Selected with `RodProfile.RUINOUS_OAUTH`. Its Perfect Catch shrinks the bar and tints it red, and
+its slash passive crosses the fish marker, so neither the fixed-width edge pairing nor the five-row
+fish scan of `MinigameDetector` can be used.
+
+- Bar: finds the dark track band first. A track pixel is very dark and not blue
+  (`luminance <= 55 && b-r <= 40`), which keeps the dark-blue arena out; a row belongs to the band
+  when its track-pixel count is at least `max(width / 4, darkestRow / 2)`, and the longest run of
+  such rows (at least 3) wins. Then it counts fill columns only inside those rows. Fill is either
+  bright (`luminance >= 100`) or darker but warmer/greener than the blue track
+  (`luminance >= 40 && (r-b >= 8 || g-b >= 8)`); this covers white, translucent/progress-tinted,
+  brown and deep Perfect Catch red fills without a fixed colour. A column must be fill for at
+  least half the band rows. Fill runs separated by up to 12 empty columns are merged (a slash cut
+  or the bar's centre handle), and runs narrower than `max(12, track.width / 20)` are ignored. The
+  bar's extent is the run's `min..max`.
+- Fish: the thin dark vertical marker (`spec.fishColor` +/-10 per channel), counted over the band
+  rows. A column must match for at least `max(3, bandRows / 4)` rows; runs are merged across gaps
+  up to 5 px, runs wider than 16 px are rejected, and the run nearest the previous marker is used
+  (otherwise the strongest one). The coordinate is the count-weighted centre.
+- Both use `MAX_MISSED_FRAMES = 6` (about 100 ms at 60 fps) to return the last position through a
+  detection dropout, then return null. Because a slash can hide the fish marker for longer, the
+  pipeline keeps a fixed bar-centre target while `fish == null` (see `docs/pipeline.md`).
+  `reset()` clears the held positions.
+- `detectPixels(IntArray, width, height, DetectionSpec)` is the pure-JVM entry point; it takes a
+track-local image and returns track-local coordinates. `detect(bitmap, spec)` copies only the
+clamped track region and offsets the result back to frame coordinates.
+- The light-blue fish icon above the track and the "Tap & Hold" finger are not detector inputs.
+
 ## `BarController` (raw PD)
 
 ```
 u = positionGain * (targetX - barX) - velocityGain * (barV - targetV)
 ```
 
-The pipeline chooses `targetX`: the fish for `GENERIC`; the lowest note, else the fish, else the
-bar's current centre in Resonance for `PINION_ARIA`. `decide(targetX, ...)` resets the target velocity when the
-target jumps more than `track.width * 0.05`, so switching from a fish to a note is displacement,
-not a derivative spike.
+The pipeline chooses `targetX`: the fish for `GENERIC` and `RUINOUS_OAUTH`; the lowest note, else
+the fish, else the bar's current centre in Resonance for `PINION_ARIA`. `decide(targetX, ...)`
+resets the target velocity when the target jumps more than `track.width * 0.05`, so switching from
+a fish to a note is displacement, not a derivative spike.
 
 - Defaults are 1.0 and 0.5.
 - Holds when `u > 0`, releases otherwise; no switching band or hysteresis.
@@ -87,6 +116,7 @@ not a derivative spike.
 ## Testing
 
 `ShakeDetector.find(IntArray, width, height)` is pure JVM and testable without Android.
-`MinigameDetector`, `PinionAriaDetector` and `CoinsDetector` take `Bitmap`/`ColorUtils` and need a
-device or Robolectric for full-frame tests. There are no committed frame fixtures under `app/src/test/resources/`; put new ones
-there. Repo-root `Pictures/` is gitignored and may be absent.
+`RuinousOathDetector.detectPixels(...)` is the same. `MinigameDetector`, `PinionAriaDetector` and
+`CoinsDetector` take `Bitmap`/`ColorUtils` and need a device or Robolectric for full-frame tests.
+Committed frame fixtures live under `app/src/test/resources/` (the Ruinous Oath crops are read with
+`javax.imageio.ImageIO`); put new ones there. Repo-root `Pictures/` is gitignored and may be absent.

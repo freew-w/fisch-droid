@@ -28,6 +28,11 @@ In the minigame the profile's `MinigameAnalyzer` + `BarController` drive `Gestur
 at the frame centre:
 
 - `GENERIC` targets the fish.
+- `RUINOUS_OAUTH` targets the fish with its own width-agnostic/contrast detector. The analyzer
+  holds the last fish/bar for up to 6 missed frames; if the slash still hides the fish, the
+  pipeline fixes the target at the bar's centre on the first fish-less frame and returns it until
+  the fish reappears, so a hidden marker does not release and let the bar drift (an error of 0
+  releases, so targeting the live bar centre would not hold).
 - `PINION_ARIA` targets the lowest detected note (the analyzer reports notes in the lead band above
   the track, or from the top of the frame in Resonance), falls back to the fish, and holds the
   bar's current centre in Resonance when no note is visible.

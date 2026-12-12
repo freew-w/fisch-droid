@@ -11,6 +11,7 @@ import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.detection.CoinsDetector
 import io.github.freew_w.fischdroid.detection.MinigameDetector
 import io.github.freew_w.fischdroid.detection.PinionAriaDetector
+import io.github.freew_w.fischdroid.detection.RuinousOathDetector
 import io.github.freew_w.fischdroid.detection.ShakeDetector
 
 /**
@@ -35,6 +36,7 @@ object Orchestrator {
             minigameDetectors = mapOf(
                 RodProfile.GENERIC to MinigameDetector(),
                 RodProfile.PINION_ARIA to PinionAriaDetector(),
+                RodProfile.RUINOUS_OAUTH to RuinousOathDetector(),
             ),
             coinsDetector = CoinsDetector(),
             shakeDetector = ShakeDetector(),

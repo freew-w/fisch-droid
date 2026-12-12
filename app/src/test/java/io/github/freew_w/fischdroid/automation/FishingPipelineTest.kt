@@ -194,6 +194,38 @@ class FishingPipelineTest {
     }
 
     @Test
+    fun ruinousOathHoldsTheBarWhenTheSlashHidesTheFish() {
+        val ruinousSettings = settings.copy(rodProfile = RodProfile.RUINOUS_OAUTH)
+        val ruinous = FishingPipeline(
+            minigameDetectors = emptyMap(),
+            coinsDetector = UnusedCoinsDetector(),
+            shakeDetector = UnusedShakeDetector(),
+            controller = BarController(),
+            gestures = gestures,
+            hud = hud,
+            settings = { ruinousSettings },
+            clock = { 0L },
+        )
+        ruinous.start()
+
+        ruinous.step(minigame(fish = Fish(300), bar = Bar(100, 100)), ruinousSettings, 2_000L)
+        ruinous.step(minigame(fish = Fish(300), bar = Bar(100, 100)), ruinousSettings, 2_016L)
+        ruinous.step(minigame(fish = Fish(300), bar = Bar(100, 100)), ruinousSettings, 2_032L)
+        assertEquals(true, gestures.holds.last())
+
+        // First frame without the marker fixes the hold target at the bar's current centre.
+        ruinous.step(minigame(fish = null, bar = Bar(100, 100)), ruinousSettings, 2_048L)
+        // The bar has drifted left, so the fixed target must pull it back (hold), not release.
+        ruinous.step(minigame(fish = null, bar = Bar(80, 80)), ruinousSettings, 2_064L)
+
+        assertEquals(
+            "a hidden fish marker must not release the bar",
+            true,
+            gestures.holds.last(),
+        )
+    }
+
+    @Test
     fun pinionProfileChasesTheLowestNote() {
         val pinion = settings.copy(rodProfile = RodProfile.PINION_ARIA)
         // The bar sits between the lower note (left) and the fish (right). Only a note target
@@ -377,6 +409,14 @@ class FishingPipelineTest {
         fish = fish,
         bar = bar,
         shakeButton = shakeButton,
+    )
+
+    private fun minigame(fish: Fish?, bar: Bar?) = FrameObservation(
+        inMinigame = true,
+        frameWidth = FRAME_WIDTH,
+        frameHeight = FRAME_HEIGHT,
+        fish = fish,
+        bar = bar,
     )
 
     /** Sits well clear of the blocked region. */

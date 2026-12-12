@@ -61,6 +61,9 @@ class FishingPipeline(
     /** Bar position to hold while Resonance has no note visible; null when not holding. */
     private var resonanceHoldX: Float? = null
 
+    /** Bar position to hold while a slash hides the Ruinous Oath fish marker; null otherwise. */
+    private var ruinousHoldX: Float? = null
+
     val isRunning: Boolean
         get() = running
 
@@ -194,6 +197,7 @@ class FishingPipeline(
         minigameDetectors.values.forEach { it.reset() }
         cachedShakeButton = null
         resonanceHoldX = null
+        ruinousHoldX = null
         lastShakeScanMs = 0L
     }
 
@@ -235,6 +239,23 @@ class FishingPipeline(
     private fun targetX(observation: FrameObservation, snapshot: Settings): Float? =
         when (snapshot.rodProfile) {
             RodProfile.GENERIC -> observation.fish?.x?.toFloat()
+
+            // Ruinous Oath: a slash can hide the fish marker for several frames. Hold the bar's
+            // current position with a fixed target until the marker returns, instead of dropping
+            // the target and releasing (which lets the bar drift).
+            RodProfile.RUINOUS_OAUTH -> {
+                val fish = observation.fish?.x?.toFloat()
+                if (fish != null) {
+                    ruinousHoldX = null
+                    fish
+                } else {
+                    val bar = observation.bar
+                    if (bar != null && ruinousHoldX == null) {
+                        ruinousHoldX = bar.center.toFloat()
+                    }
+                    ruinousHoldX
+                }
+            }
 
             // Pinion Aria: catch notes first; in Resonance the fish follows the bar, so the fish
             // marker is not a useful target. With no note visible, hold the bar where it is

@@ -276,9 +276,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateConfigUi() {
         syncRodProfileDropdown(this)
 
-        // Pinion Aria finds the bar from its borders, so the generic bar-width control is unused.
+        // The dedicated detectors derive the bar from its fill/borders, so the generic bar-width
+        // control (used only for MinigameDetector's fixed-width edge pairing) is unused for them.
         findViewById<View>(R.id.til_rod_control).isVisible =
-            Config.rodProfile != RodProfile.PINION_ARIA
+            Config.rodProfile != RodProfile.PINION_ARIA &&
+            Config.rodProfile != RodProfile.RUINOUS_OAUTH
 
         val color = Config.fishColor
         findViewById<View>(R.id.fish_color_swatch).backgroundTintList =

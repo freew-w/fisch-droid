@@ -9,4 +9,5 @@ package io.github.freew_w.fischdroid.config
 enum class RodProfile {
     GENERIC,
     PINION_ARIA,
+    RUINOUS_OAUTH,
 }
