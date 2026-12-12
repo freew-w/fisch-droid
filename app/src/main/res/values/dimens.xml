@@ -12,7 +12,6 @@
     <!-- Longest readable content column; wider screens center it instead of stretching lines. -->
     <dimen name="content_max">720dp</dimen>
     <dimen name="card_gap">16dp</dimen>
-    <dimen name="card_padding">20dp</dimen>
     <dimen name="nudge_dot">8dp</dimen>
     <dimen name="color_swatch">48dp</dimen>
     <dimen name="color_swatch_small">20dp</dimen>
