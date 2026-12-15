@@ -13,7 +13,8 @@ import io.github.freew_w.fischdroid.R
 
 /**
  * Region picker: freezes the current frame, lets the user drag a rectangle with draggable corner
- * handles, and shows a magnifier above the finger while a corner moves.
+ * handles, and shows a magnifier above the finger while a corner moves. Once a rectangle settles,
+ * an arrow pad beside the released handle nudges it by 1 px per tap for pixel-perfect alignment.
  *
  * The window is full-screen but draws only the frozen frame and its own chrome; the floating button
  * and menu are hidden by the host while this is open.
@@ -35,6 +36,7 @@ class RegionPickerOverlay(
     private val cancel = root.findViewById<MaterialButton>(R.id.region_picker_cancel)
     private val magnifierWrap = root.findViewById<View>(R.id.region_picker_magnifier_wrap)
     private val magnifier = root.findViewById<MagnifierView>(R.id.region_picker_magnifier)
+    private val nudgeWrap = root.findViewById<View>(R.id.region_picker_nudge_wrap)
 
     private val density = context.resources.displayMetrics.density
     private val inset = MAGNIFIER_INSET_DP * density
@@ -48,7 +50,20 @@ class RegionPickerOverlay(
 
         picker.onConfirmableChanged = { confirm.isEnabled = it }
         picker.onCornerMoved = { x, y -> showMagnifier(x, y) }
-        picker.onDragFinished = { magnifierWrap.visibility = View.GONE }
+        picker.onDragStarted = {
+            magnifierWrap.visibility = View.GONE
+            nudgeWrap.visibility = View.GONE
+        }
+        picker.onDragFinished = { showNudgePad() }
+
+        root.findViewById<View>(R.id.region_picker_nudge_up)
+            .setOnClickListener { nudge(0, -1) }
+        root.findViewById<View>(R.id.region_picker_nudge_down)
+            .setOnClickListener { nudge(0, 1) }
+        root.findViewById<View>(R.id.region_picker_nudge_left)
+            .setOnClickListener { nudge(-1, 0) }
+        root.findViewById<View>(R.id.region_picker_nudge_right)
+            .setOnClickListener { nudge(1, 0) }
 
         confirm.setOnClickListener {
             val region = picker.selection() ?: return@setOnClickListener
@@ -83,8 +98,51 @@ class RegionPickerOverlay(
         runCatching { windowManager.removeView(root) }
     }
 
-    /** Anchors the magnifier on the dragged corner, flipping/clamping so it stays on screen. */
-    private fun showMagnifier(frameX: Int, frameY: Int) {
+    private fun nudge(dx: Int, dy: Int) {
+        picker.nudgeLastHandle(dx, dy)
+        showNudgePad()
+    }
+
+    /**
+     * Keeps the magnifier on the handle the last drag released on and places the arrow pad beside
+     * the magnifier, so both stay visible while nudging. Hides both when no rectangle is drawn.
+     */
+    private fun showNudgePad() {
+        val region = picker.bounds()
+        val handle = picker.lastHandle()
+        if (region == null || handle == RegionPickerView.Handle.NONE) {
+            nudgeWrap.visibility = View.GONE
+            magnifierWrap.visibility = View.GONE
+            return
+        }
+        val cornerX = if (handle == RegionPickerView.Handle.TOP_LEFT) region.left else region.right
+        val cornerY = if (handle == RegionPickerView.Handle.TOP_LEFT) region.top else region.bottom
+        val magnifierSpot = showMagnifier(cornerX, cornerY)
+
+        nudgeWrap.visibility = View.VISIBLE
+        nudgeWrap.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val padWidth = nudgeWrap.measuredWidth
+        val padHeight = nudgeWrap.measuredHeight
+        val toTheRight = magnifierSpot.x + magnifierWrap.measuredWidth + gap
+        val maxLeft = screenBounds.width() - inset - padWidth
+        val padX = if (toTheRight <= maxLeft) {
+            toTheRight
+        } else {
+            (magnifierSpot.x - gap - padWidth).coerceAtLeast(inset)
+        }
+        val padY = magnifierSpot.y.coerceIn(
+            inset.toInt(),
+            maxOf(inset.toInt(), screenBounds.height() - inset.toInt() - padHeight),
+        )
+        nudgeWrap.translationX = padX
+        nudgeWrap.translationY = padY.toFloat()
+    }
+
+    /** Anchors the magnifier on a frame point, flipping/clamping so it stays on screen. */
+    private fun showMagnifier(frameX: Int, frameY: Int): MagnifierSpot {
         magnifier.setFocus(frameX, frameY)
 
         val scaleX = root.width.toFloat() / frame.width
@@ -109,6 +167,7 @@ class RegionPickerOverlay(
         )
         magnifierWrap.translationX = spot.x.toFloat()
         magnifierWrap.translationY = spot.y.toFloat()
+        return spot
     }
 
     private companion object {

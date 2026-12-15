@@ -80,4 +80,51 @@
                 android:layout_height="@dimen/floating_magnifier_size" />
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/region_picker_nudge_wrap"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/region_picker_nudge_up"
+            style="@style/Widget.FischDroid.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:contentDescription="@string/floating_nudge_up"
+            app:icon="@drawable/ic_arrow_up" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/region_picker_nudge_left"
+                style="@style/Widget.FischDroid.IconButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/floating_nudge_left"
+                app:icon="@drawable/ic_arrow_left" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/region_picker_nudge_down"
+                style="@style/Widget.FischDroid.IconButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/floating_nudge_down"
+                app:icon="@drawable/ic_arrow_down" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/region_picker_nudge_right"
+                style="@style/Widget.FischDroid.IconButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/floating_nudge_right"
+                app:icon="@drawable/ic_arrow_right" />
+        </LinearLayout>
+    </LinearLayout>
 </FrameLayout>

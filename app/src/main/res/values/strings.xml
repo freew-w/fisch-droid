@@ -65,7 +65,11 @@
     <string name="floating_pick_needs_capture">Start capture to pick from a frozen frame</string>
     <string name="floating_sample_color">Sample color</string>
     <string name="floating_overlay_body">Draw detections on top of the game</string>
-    <string name="floating_region_hint">Drag from the top-left to the bottom-right corner</string>
+    <string name="floating_region_hint">Drag a rectangle, then adjust it with its corner handles</string>
+    <string name="floating_nudge_up">Nudge up one pixel</string>
+    <string name="floating_nudge_down">Nudge down one pixel</string>
+    <string name="floating_nudge_left">Nudge left one pixel</string>
+    <string name="floating_nudge_right">Nudge right one pixel</string>
     <string name="floating_point_hint">Tap or drag on the frozen frame to sample a pixel</string>
     <string name="floating_confirm">Confirm</string>
     <string name="floating_cancel">Cancel</string>

@@ -20,8 +20,10 @@ import kotlin.math.roundToInt
  * Frozen frame plus the region rectangle drawn on top of it.
  *
  * The rectangle lives in frame pixels; touches are mapped through the frame-to-view scale, so the
- * rectangle stays exact even if the preview is scaled. Dragging starts a fresh rectangle anywhere
- * on the frame; pressing near an existing handle resizes from the opposite corner instead.
+ * rectangle stays exact even if the preview is scaled. The first drag starts the rectangle at the
+ * touch point; once drawn, only its corner handles resize it from the opposite corner. Touches
+ * elsewhere on the frame are ignored, so a new selection means cancelling and picking again. After
+ * a drag the corner the finger released on is remembered so arrow buttons can nudge it by 1 px.
  */
 class RegionPickerView @JvmOverloads constructor(
     context: Context,
@@ -34,7 +36,10 @@ class RegionPickerView @JvmOverloads constructor(
     /** Fired while the finger moves during a drag, with the finger position in frame pixels. */
     var onCornerMoved: ((x: Int, y: Int) -> Unit)? = null
 
-    /** Fired on release, so the magnifier can hide. */
+    /** Fired on press when a drag begins, so the magnifier and nudge pad can step aside. */
+    var onDragStarted: (() -> Unit)? = null
+
+    /** Fired on release, so the magnifier can hide and the nudge pad can appear. */
     var onDragFinished: (() -> Unit)? = null
 
     /** Fired whenever the rectangle becomes large enough to confirm (or stops being so). */
@@ -47,6 +52,7 @@ class RegionPickerView @JvmOverloads constructor(
     private val rect = RectF()
 
     private var dragging = Handle.NONE
+    private var lastHandle = Handle.NONE
     private var anchorX = 0f
     private var anchorY = 0f
     private var confirmable = false
@@ -78,13 +84,50 @@ class RegionPickerView @JvmOverloads constructor(
         frame = bitmap
         rect.setEmpty()
         dragging = Handle.NONE
+        lastHandle = Handle.NONE
         setConfirmable(false)
+        invalidate()
+    }
+
+    /** The corner the last drag released on, or [Handle.NONE] before any drag. */
+    fun lastHandle(): Handle = lastHandle
+
+    /** Moves [lastHandle] by whole frame pixels, keeping the rectangle inside the frame. */
+    fun nudgeLastHandle(dx: Int, dy: Int) {
+        val bitmap = frame ?: return
+        val handle = lastHandle
+        if (handle == Handle.NONE || rect.isEmpty) return
+        var left = rect.left.roundToInt()
+        var top = rect.top.roundToInt()
+        var right = rect.right.roundToInt()
+        var bottom = rect.bottom.roundToInt()
+        when (handle) {
+            Handle.TOP_LEFT -> {
+                left = (left + dx).coerceIn(0, right - 1)
+                top = (top + dy).coerceIn(0, bottom - 1)
+            }
+
+            Handle.BOTTOM_RIGHT -> {
+                right = (right + dx).coerceIn(left + 1, bitmap.width - 1)
+                bottom = (bottom + dy).coerceIn(top + 1, bitmap.height - 1)
+            }
+
+            Handle.NONE -> return
+        }
+        rect.set(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
+        setConfirmable(rect.width() >= MIN_SELECTION_PX && rect.height() >= MIN_SELECTION_PX)
         invalidate()
     }
 
     /** Current rectangle in frame pixels, or null when nothing meaningful is selected. */
     fun selection(): Rect? {
         if (rect.width() < MIN_SELECTION_PX || rect.height() < MIN_SELECTION_PX) return null
+        return bounds()
+    }
+
+    /** The drawn rectangle in frame pixels, even while too small to confirm. */
+    fun bounds(): Rect? {
+        if (rect.isEmpty) return null
         return Rect(rect.left.roundToInt(), rect.top.roundToInt(), rect.right.roundToInt(), rect.bottom.roundToInt())
     }
 
@@ -142,39 +185,52 @@ class RegionPickerView @JvmOverloads constructor(
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val slop = HANDLE_TOUCH_DP * density
-                dragging = when {
-                    !rect.isEmpty &&
-                        distance(event.x, event.y, rect.left * scaleX, rect.top * scaleY) <= slop ->
-                        Handle.TOP_LEFT
+                if (rect.isEmpty) {
+                    // Fresh rectangle: the finger lands on one corner and drags the other.
+                    anchorX = frameX
+                    anchorY = frameY
+                    rect.set(frameX, frameY, frameX, frameY)
+                    dragging = Handle.BOTTOM_RIGHT
+                } else {
+                    val slop = HANDLE_TOUCH_DP * density
+                    dragging = when {
+                        distance(event.x, event.y, rect.left * scaleX, rect.top * scaleY) <= slop -> {
+                            anchorX = rect.right
+                            anchorY = rect.bottom
+                            Handle.TOP_LEFT
+                        }
 
-                    !rect.isEmpty &&
-                        distance(event.x, event.y, rect.right * scaleX, rect.bottom * scaleY) <= slop ->
-                        Handle.BOTTOM_RIGHT
+                        distance(event.x, event.y, rect.right * scaleX, rect.bottom * scaleY) <= slop -> {
+                            anchorX = rect.left
+                            anchorY = rect.top
+                            Handle.BOTTOM_RIGHT
+                        }
 
-                    else -> {
-                        // Fresh rectangle: the finger lands on one corner and drags the other.
-                        anchorX = frameX
-                        anchorY = frameY
-                        rect.set(frameX, frameY, frameX, frameY)
-                        Handle.BOTTOM_RIGHT
+                        // Outside the handles: the selection is settled; only Cancel starts over.
+                        else -> Handle.NONE
                     }
                 }
-                moveCorner(frameX, frameY)
+                if (dragging != Handle.NONE) {
+                    onDragStarted?.invoke()
+                    moveCorner(frameX, frameY)
+                }
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
                 if (dragging == Handle.NONE) return true
-                if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
                 moveCorner(frameX, frameY)
                 return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (dragging == Handle.NONE) return true
-                if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
-                moveCorner(frameX, frameY)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    performClick()
+                    moveCorner(frameX, frameY)
+                    snapToPixels()
+                    lastHandle = nearestHandle(frameX, frameY)
+                }
                 dragging = Handle.NONE
                 onDragFinished?.invoke()
                 invalidate()
@@ -195,6 +251,23 @@ class RegionPickerView @JvmOverloads constructor(
         setConfirmable(rect.width() >= MIN_SELECTION_PX && rect.height() >= MIN_SELECTION_PX)
         if (dragging != Handle.NONE) onCornerMoved?.invoke(frameX.roundToInt(), frameY.roundToInt())
         invalidate()
+    }
+
+    /** Rounds the rectangle to whole frame pixels so nudging and the final region agree. */
+    private fun snapToPixels() {
+        rect.set(
+            rect.left.roundToInt().toFloat(),
+            rect.top.roundToInt().toFloat(),
+            rect.right.roundToInt().toFloat(),
+            rect.bottom.roundToInt().toFloat(),
+        )
+    }
+
+    /** Whichever corner the released finger sits on becomes the nudge target. */
+    private fun nearestHandle(frameX: Float, frameY: Float): Handle {
+        val toLeft = distance(frameX, frameY, rect.left, rect.top)
+        val toRight = distance(frameX, frameY, rect.right, rect.bottom)
+        return if (toLeft <= toRight) Handle.TOP_LEFT else Handle.BOTTOM_RIGHT
     }
 
     private fun distance(x1: Float, y1: Float, x2: Float, y2: Float): Float {
