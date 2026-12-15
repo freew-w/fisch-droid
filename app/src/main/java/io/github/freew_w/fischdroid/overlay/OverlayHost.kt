@@ -14,10 +14,11 @@ class OverlayHost(
     trackCenterY: () -> Float,
     isRunning: () -> Boolean,
     onToggle: () -> Unit,
+    canStart: () -> Boolean = { true },
     private val hudVisible: () -> Boolean = { true },
 ) {
     private val detectionHud = DetectionHud(service, drawY, trackRight, trackCenterY)
-    private val controls = FloatingControls(service, isRunning, onToggle)
+    private val controls = FloatingControls(service, isRunning, onToggle, canStart)
 
     private var shown = false
     private var controlsVisible = false
@@ -49,6 +50,11 @@ class OverlayHost(
 
     /** Re-reads [hudVisible] after the storing toggle changed, without touching the controls. */
     fun refreshHudVisibility() = syncHud()
+
+    /** Re-renders the start/stop bubble after a config change (e.g. regions newly picked). */
+    fun refreshControls() {
+        if (shown && controlsVisible) controls.updateLabel()
+    }
 
     private fun syncHud() {
         if (shown && hudVisible()) detectionHud.show() else detectionHud.hide()

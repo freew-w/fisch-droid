@@ -18,15 +18,18 @@ import kotlin.math.abs
 /**
  * Draggable start/stop bubble shown over the game.
  *
- * The bubble is a plain UI control: it asks the supplied callbacks whether automation is running
- * and toggles it, so it has no compile-time dependency on the pipeline or any global. It is
- * inflated with the app theme so it uses the same M3 filled/tonal button language as the main
- * screen, with the HUD's capsule corners.
+ * The bubble is a plain UI control: it asks the supplied callbacks whether automation is running,
+ * whether configuration is ready to start, and toggles it, so it has no compile-time dependency on
+ * the pipeline or any global. Starting needs both regions picked; until then the bubble is
+ * disabled and greyed out so automation cannot start on an empty track. It is inflated with the app
+ * theme so it uses the same M3 filled/tonal button language as the main screen, with the HUD's
+ * capsule corners.
  */
 class FloatingControls(
     service: AccessibilityService,
     private val isRunning: () -> Boolean,
     private val onToggle: () -> Unit,
+    private val canStart: () -> Boolean,
 ) {
     private val windowManager =
         service.getSystemService(AccessibilityService.WINDOW_SERVICE) as WindowManager
@@ -42,6 +45,10 @@ class FloatingControls(
         ContextCompat.getColor(themedContext, R.color.md_secondary_container)
     private val runningForeground =
         ContextCompat.getColor(themedContext, R.color.md_on_secondary_container)
+    private val disabledBackground =
+        ContextCompat.getColor(themedContext, R.color.md_surface_container_high)
+    private val disabledForeground =
+        ContextCompat.getColor(themedContext, R.color.md_on_surface_variant)
 
     private var initialX = 0
     private var initialY = 0
@@ -49,6 +56,13 @@ class FloatingControls(
     private var initialTouchY = 0f
     private var isDragging = false
     private var attached = false
+
+    /**
+     * Whether the Start side is usable. Kept here instead of `View.isEnabled` because Android
+     * skips the touch listener on a disabled view, and the bubble has to stay draggable while
+     * greyed out.
+     */
+    private var startable = true
 
     private fun createParams() = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -70,7 +84,7 @@ class FloatingControls(
                 isDragging = false
                 // Set pressed manually: the drag listener consumes the event before the button's
                 // own touch handling can show its ripple.
-                v.isPressed = true
+                v.isPressed = startable
                 true
             }
 
@@ -91,7 +105,7 @@ class FloatingControls(
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 v.isPressed = false
-                if (!isDragging) v.performClick()
+                if (!isDragging && startable) v.performClick()
                 isDragging = false
                 true
             }
@@ -104,6 +118,7 @@ class FloatingControls(
         makeNotTouchable(toggleButton)
         toggleButton.setOnTouchListener(dragListener)
         toggleButton.setOnClickListener {
+            if (!startable || (!isRunning() && !canStart())) return@setOnClickListener
             onToggle()
             updateLabel()
         }
@@ -122,14 +137,24 @@ class FloatingControls(
         attached = false
     }
 
-    private fun updateLabel() {
+    /** Refreshes the bubble after a state change; the Start side is gated on the regions. */
+    fun updateLabel() {
         val running = isRunning()
+        startable = running || canStart()
         toggleButton.setText(
             if (running) R.string.overlay_toggle_stop else R.string.overlay_toggle_start
         )
         toggleButton.setIconResource(if (running) R.drawable.ic_stop else R.drawable.ic_play)
-        val background = if (running) runningBackground else startBackground
-        val foreground = if (running) runningForeground else startForeground
+        val background = when {
+            running -> runningBackground
+            startable -> startBackground
+            else -> disabledBackground
+        }
+        val foreground = when {
+            running -> runningForeground
+            startable -> startForeground
+            else -> disabledForeground
+        }
         toggleButton.backgroundTintList = ColorStateList.valueOf(background)
         toggleButton.setTextColor(foreground)
         toggleButton.iconTint = ColorStateList.valueOf(foreground)

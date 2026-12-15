@@ -144,6 +144,7 @@ class TapService : AccessibilityService(), GestureSink {
      */
     private val configListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         overlayHost?.refreshHudVisibility()
+        overlayHost?.refreshControls()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -165,6 +166,7 @@ class TapService : AccessibilityService(), GestureSink {
             trackCenterY = trackMidY,
             isRunning = { Orchestrator.isRunning },
             onToggle = { Orchestrator.toggle() },
+            canStart = { !Config.trackRegion.isEmpty && !Config.blockedRegion.isEmpty },
             hudVisible = { Config.showDetectionOverlay },
         )
         overlays.show()

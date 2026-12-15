@@ -55,4 +55,6 @@ menu (`FloatingConfigMenu`/`FloatingConfigHost`): it is stored as `Config.showDe
 `SharedPreferences` holds listeners weakly. `OverlayHost.setControlsVisible` only attaches the
 start/stop bubble while `ScreenCaptureService.isActive`, driven by `addStateListener` (registered
 in `onServiceConnected`, removed in `onUnbind`/`onDestroy`). A hidden bubble is not an overlay, so
-it cannot be dragged until capture starts.
+it cannot be dragged until capture starts. The bubble's Start side is disabled and greyed out until
+both regions are picked (`OverlayHost`'s `canStart` lambda); the same `Config` preference listener
+re-renders it so it enables as soon as the Setup tab stores them.
