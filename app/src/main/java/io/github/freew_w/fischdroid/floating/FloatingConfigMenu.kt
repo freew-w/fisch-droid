@@ -44,6 +44,8 @@ class FloatingConfigMenu(
     private val onToggleBlockedHighlight: (show: Boolean) -> Unit,
     private val onToggleTrackHighlight: (show: Boolean) -> Unit,
     private val onPickColor: () -> Unit,
+    private val onRequestImeFocus: (View) -> Unit,
+    private val onReleaseImeFocus: () -> Unit,
 ) {
 
     /** Display-only: whether each region's preview rectangle is on screen. */
@@ -98,22 +100,34 @@ class FloatingConfigMenu(
         installHeaderDrag(context, root.findViewById(R.id.floating_menu_header))
 
         rail.setOnItemSelectedListener { item ->
+            onReleaseImeFocus()
             showTab(item.itemId)
             true
         }
         rail.selectedItemId = R.id.floating_tab_main
         showTab(R.id.floating_tab_main)
 
-        blockedPick.setOnClickListener { onPickBlockedRegion() }
-        trackPick.setOnClickListener { onPickTrackRegion() }
-        colorPick.setOnClickListener { onPickColor() }
+        blockedPick.setOnClickListener {
+            onReleaseImeFocus()
+            onPickBlockedRegion()
+        }
+        trackPick.setOnClickListener {
+            onReleaseImeFocus()
+            onPickTrackRegion()
+        }
+        colorPick.setOnClickListener {
+            onReleaseImeFocus()
+            onPickColor()
+        }
         blockedToggle.setOnClickListener {
+            onReleaseImeFocus()
             val show = !blockedHighlightShown
             blockedHighlightShown = show
             refreshToggle(blockedToggle, show && !Config.blockedRegion.isEmpty)
             onToggleBlockedHighlight(show)
         }
         trackToggle.setOnClickListener {
+            onReleaseImeFocus()
             val show = !trackHighlightShown
             trackHighlightShown = show
             refreshToggle(trackToggle, show && !Config.trackRegion.isEmpty)
@@ -122,6 +136,7 @@ class FloatingConfigMenu(
 
         overlaySwitch.isChecked = Config.showDetectionOverlay
         overlaySwitch.setOnCheckedChangeListener { _, checked ->
+            onReleaseImeFocus()
             Config.showDetectionOverlay = checked
         }
 
@@ -166,6 +181,7 @@ class FloatingConfigMenu(
         header.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    onReleaseImeFocus()
                     downRawX = event.rawX
                     downRawY = event.rawY
                     lastRawX = event.rawX
@@ -229,6 +245,12 @@ class FloatingConfigMenu(
         set: (Float) -> Unit,
     ) {
         input.setText(get().toString())
+        // The menu window is non-focusable until a field is touched, so tapping one has to ask
+        // for input focus explicitly before the field can take focus and raise the keyboard.
+        input.setOnTouchListener { view, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) onRequestImeFocus(view)
+            false
+        }
         input.doAfterTextChanged { text ->
             val raw = text?.toString().orEmpty()
             val value = raw.trim().toFloatOrNull()
@@ -249,6 +271,8 @@ class FloatingConfigMenu(
                 input.setText(get().toString())
                 layout.error = null
             }
+            // Releasing focus to a non-input (or to nothing) hands the window back to the game.
+            input.post { if (root.findFocus() == null) onReleaseImeFocus() }
         }
     }
 

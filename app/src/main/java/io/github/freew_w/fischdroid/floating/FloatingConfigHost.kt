@@ -2,8 +2,11 @@ package io.github.freew_w.fischdroid.floating
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
@@ -77,6 +80,9 @@ class FloatingConfigHost(
     private var buttonAttached = false
     private var menuAttached = false
 
+    private val imeFocus =
+        MenuImeFocus(service, windowManager, { menu?.root }, { menuAttached })
+
     private var regionPicker: RegionPickerOverlay? = null
     private var pointPicker: PointPickerOverlay? = null
 
@@ -96,6 +102,7 @@ class FloatingConfigHost(
 
     fun detach() {
         attached = false
+        imeFocus.clearPendingListener()
         closePickers()
         removeButtonWindow()
         removeMenuWindow()
@@ -211,6 +218,7 @@ class FloatingConfigHost(
 
     private fun collapse() {
         if (!expanded) return
+        imeFocus.release()
         expanded = false
         val menu = menu ?: return
         if (!menuAttached) {
@@ -245,15 +253,18 @@ class FloatingConfigHost(
         onToggleBlockedHighlight = { show -> setRegionHighlight(blocked = true, show = show) },
         onToggleTrackHighlight = { show -> setRegionHighlight(blocked = false, show = show) },
         onPickColor = ::openPointPicker,
+        onRequestImeFocus = imeFocus::take,
+        onReleaseImeFocus = imeFocus::release,
     ).also { menu = it }
 
     private fun menuParams(): WindowManager.LayoutParams =
-        overlayParams(width = menuWidth, height = menuHeight, focusable = true).apply {
+        overlayParams(width = menuWidth, height = menuHeight, focusable = imeFocus.focusable).apply {
             x = menuX
             y = menuY
         }
 
     private fun removeMenuWindow() {
+        imeFocus.clearPendingListener()
         val menu = menu ?: return
         if (!menuAttached) return
         menu.root.animate().cancel()
@@ -312,14 +323,34 @@ class FloatingConfigHost(
 
     // region pickers
 
+    /**
+     * Copies the next frame for a picker. If the menu held IME focus, releasing it needs a short
+     * settle before the copy: the system bars hide and the game relayouts first, so the frozen
+     * frame matches the playing layout instead of the raised, bars-visible one.
+     */
+    private fun requestPickerFrame(callback: (Bitmap) -> Unit) {
+        val hadImeFocus = imeFocus.focusable
+        imeFocus.release()
+        val request = {
+            ScreenCaptureService.requestFrame { frame ->
+                if (!attached || !captureActive) return@requestFrame
+                if (frame == null) {
+                    toast(R.string.floating_pick_needs_capture)
+                    return@requestFrame
+                }
+                callback(frame)
+            }
+        }
+        if (hadImeFocus) {
+            Handler(Looper.getMainLooper()).postDelayed({ request() }, IME_SETTLE_MS)
+        } else {
+            request()
+        }
+    }
+
     private fun openRegionPicker(blocked: Boolean) {
         if (!attached || !captureActive || isPicking()) return
-        ScreenCaptureService.requestFrame { frame ->
-            if (!attached || !captureActive) return@requestFrame
-            if (frame == null) {
-                toast(R.string.floating_pick_needs_capture)
-                return@requestFrame
-            }
+        requestPickerFrame { frame ->
             val picker = RegionPickerOverlay(
                 context = themedContext,
                 windowManager = windowManager,
@@ -346,12 +377,7 @@ class FloatingConfigHost(
 
     private fun openPointPicker() {
         if (!attached || !captureActive || isPicking()) return
-        ScreenCaptureService.requestFrame { frame ->
-            if (!attached || !captureActive) return@requestFrame
-            if (frame == null) {
-                toast(R.string.floating_pick_needs_capture)
-                return@requestFrame
-            }
+        requestPickerFrame { frame ->
             val picker = PointPickerOverlay(
                 context = themedContext,
                 windowManager = windowManager,
@@ -372,6 +398,7 @@ class FloatingConfigHost(
 
     /** The picker covers the whole screen, so the menu and any region highlights step aside. */
     private fun hideMenuForPicker() {
+        imeFocus.release()
         removeMenuWindow()
         hideHighlights()
         syncButton()
@@ -470,5 +497,6 @@ class FloatingConfigHost(
         const val EXPAND_MS = 180L
         const val COLLAPSE_MS = 140L
         const val PICKER_RETURN_MS = 120L
+        const val IME_SETTLE_MS = 400L
     }
 }
