@@ -74,6 +74,49 @@ class ScreenCaptureService : Service() {
             isActive = active
             stateListeners.forEach { it(active) }
         }
+
+        /**
+         * One pending frozen-frame request. Guarded by [frameRequestLock] because it is armed from
+         * the main thread and consumed on the capture worker.
+         */
+        private val frameRequestLock = Any()
+        private var frameRequest: ((Bitmap?) -> Unit)? = null
+
+        /**
+         * Delivers a cropped copy of the next captured frame on the main thread, or null when no
+         * capture session is live (or one ends before a frame arrives). Only one request is kept:
+         * arming a second one completes the first with null, so a picker can never wait forever.
+         */
+        fun requestFrame(callback: (Bitmap?) -> Unit) {
+            if (!isActive) {
+                Handler(Looper.getMainLooper()).post { callback(null) }
+                return
+            }
+            val previous = synchronized(frameRequestLock) {
+                frameRequest.also { frameRequest = callback }
+            }
+            previous?.let { stale -> Handler(Looper.getMainLooper()).post { stale(null) } }
+        }
+
+        /** Copies the current frame for a waiting picker. Called on the capture worker. */
+        private fun deliverFrame(source: Bitmap, width: Int, height: Int) {
+            val request = synchronized(frameRequestLock) {
+                frameRequest.also { frameRequest = null }
+            } ?: return
+            // The bitmap is stride padded to bufferWidth; crop back to the visible width so screen
+            // coordinates map 1:1 onto the frozen frame.
+            val frozen = runCatching { Bitmap.createBitmap(source, 0, 0, width, height) }
+                .getOrNull()
+            Handler(Looper.getMainLooper()).post { request(frozen) }
+        }
+
+        /** Fails a waiting request when the session goes away, so no picker stays blank forever. */
+        private fun cancelFrameRequest() {
+            val pending = synchronized(frameRequestLock) {
+                frameRequest.also { frameRequest = null }
+            } ?: return
+            Handler(Looper.getMainLooper()).post { pending(null) }
+        }
     }
 
     private data class CaptureSession(
@@ -208,6 +251,7 @@ class ScreenCaptureService : Service() {
 
     private fun releaseSession() {
         setActive(false)
+        cancelFrameRequest()
         val current = session ?: return
         session = null
         current.projection.stop()
@@ -255,6 +299,7 @@ class ScreenCaptureService : Service() {
                 plane.buffer.rewind()
                 frameBitmap.copyPixelsFromBuffer(plane.buffer)
 
+                deliverFrame(frameBitmap, frameWidth, bufferHeight)
                 Orchestrator.processFrame(frameBitmap, frameWidth, bufferHeight)
             } finally {
                 runCatching { image.close() }

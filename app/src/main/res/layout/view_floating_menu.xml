@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Root of the floating configuration window: an 8 dp shadow pad around the card so the card's
+  elevation is not clipped by the window bounds. Window size = card size + 2 * floating_shadow_pad.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:padding="@dimen/floating_shadow_pad">
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/floating_menu_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardCornerRadius="@dimen/floating_menu_corner"
+        app:cardElevation="8dp"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/floating_menu_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/space_l"
+                android:paddingTop="@dimen/space_s"
+                android:paddingEnd="@dimen/space_s"
+                android:paddingBottom="@dimen/space_xs">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/floating_menu_title"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/floating_collapse"
+                    style="@style/Widget.FischDroid.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/floating_collapse"
+                    app:icon="@drawable/ic_collapse"
+                    app:iconTint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <!-- Transparent so the rail shares the card's single translucent surface; the
+                     active indicator and tint carry selection instead of a second container. -->
+                <com.google.android.material.navigationrail.NavigationRailView
+                    android:id="@+id/floating_nav_rail"
+                    style="@style/Widget.Material3.NavigationRailView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:background="@android:color/transparent"
+                    app:labelVisibilityMode="labeled"
+                    app:menu="@menu/menu_floating_config" />
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <androidx.core.widget.NestedScrollView
+                        android:id="@+id/floating_content_scroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:fillViewport="true"
+                        android:scrollbars="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingStart="@dimen/space_l"
+                            android:paddingTop="@dimen/space_s"
+                            android:paddingEnd="@dimen/space_l"
+                            android:paddingBottom="@dimen/space_xxl">
+
+                            <include
+                                android:id="@+id/floating_content_main"
+                                layout="@layout/view_floating_tab_main" />
+
+                            <include
+                                android:id="@+id/floating_content_setup"
+                                layout="@layout/view_floating_tab_setup" />
+                        </LinearLayout>
+                    </androidx.core.widget.NestedScrollView>
+
+                    <io.github.freew_w.fischdroid.floating.ResizeGripView
+                        android:id="@+id/floating_resize_grip"
+                        android:layout_width="@dimen/floating_grip_size"
+                        android:layout_height="@dimen/floating_grip_size"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="@dimen/space_xs" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

@@ -40,6 +40,7 @@ object Config {
         get() = preferences
             ?: error("Config.init(context) must be called before reading or writing configuration")
 
+    /** Generic-detector bar width; only meaningful for [RodProfile.GENERIC]. */
     var rodControl: Float
         get() = prefs.getFloat(KEY_ROD_CONTROL, 0f)
         set(value) = prefs.edit { putFloat(KEY_ROD_CONTROL, value) }
@@ -73,12 +74,12 @@ object Config {
         }
     }
 
-    /** The track the fish bar moves across, as picked in setup. */
+    /** The track the fish bar moves across, as picked in the floating setup tab. */
     var trackRegion: PixelRegion
         get() = readRegion(REGION_TRACK)
         set(value) = writeRegion(REGION_TRACK, value)
 
-    /** The blocked region (the open-inventory control) as picked in setup. */
+    /** The blocked region (the open-inventory control) as picked in the floating setup tab. */
     var blockedRegion: PixelRegion
         get() = readRegion(REGION_BLOCKED)
         set(value) = writeRegion(REGION_BLOCKED, value)

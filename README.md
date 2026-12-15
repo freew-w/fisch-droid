@@ -11,8 +11,10 @@ Fisch or its developers (see [Disclaimer](#disclaimer)).
 - Fights the fish with a PD controller holding the rod; `kp` and `kd` are tunable.
 - Picks a rod-specific detector from a drop-down: `Generic` for default rods, or `Pinion's Aria`
   for its variable-width bar and falling notes.
-- Draws what it sees on an accessibility overlay; the "Detection overlay" switch on the main
-  screen turns it off. A floating bubble appears once capture starts to start/stop the macro.
+- Draws what it sees on an accessibility overlay; the "Detection overlay" switch in the floating
+  menu's Main tab turns it off. A floating bubble appears once capture starts to start/stop the
+  macro, and a second floating button opens the in-game configuration menu (overlay switch, rod
+  detector and gains, fish colour, regions).
 
 ## Requirements
 
@@ -24,9 +26,11 @@ Fisch or its developers (see [Disclaimer](#disclaimer)).
 
 1. Download `fisch-droid-<version>.apk` from [Releases](../../releases) and install it (allow
    unknown apps).
-2. Launch the app and finish the wizard: enable accessibility, pick the **track region** (fish +
-   catch bar strip) and the **blocked region** (open-inventory triangle).
+2. Launch the app and enable the accessibility service from the Automation card.
 3. Start capture on the main screen, accept the MediaProjection prompt, then start the macro.
+4. Open the floating configuration button and, in its **Setup** tab, pick the **fish line colour**,
+   the **track region** (fish + catch bar strip) and the **blocked region** (open-inventory
+   triangle) from the frozen frame.
 
 Regions are a pixel calibration of one landscape screen — re-pick them on a device with a different
 resolution or UI scale. The fish-colour and shake detectors need no calibration.

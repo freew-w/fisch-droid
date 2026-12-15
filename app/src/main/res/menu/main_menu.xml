@@ -6,8 +6,4 @@
         android:icon="@drawable/ic_github"
         android:title="@string/github"
         app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_setup_wizard"
-        android:title="@string/setup_wizard"
-        app:showAsAction="never" />
 </menu>

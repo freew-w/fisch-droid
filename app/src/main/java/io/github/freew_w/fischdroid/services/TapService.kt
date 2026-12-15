@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityManager
 import io.github.freew_w.fischdroid.Orchestrator
 import io.github.freew_w.fischdroid.automation.GestureSink
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.floating.FloatingConfigHost
 import io.github.freew_w.fischdroid.overlay.OverlayHost
 
 class TapService : AccessibilityService(), GestureSink {
@@ -128,9 +129,13 @@ class TapService : AccessibilityService(), GestureSink {
 
     private var overlayHost: OverlayHost? = null
 
+    /** Floating configuration menu; edits [Config] live from the in-game overlay. */
+    private var floatingConfigHost: FloatingConfigHost? = null
+
     /** Keeps the floating start/stop bubble in step with screen capture being active. */
     private val captureStateListener: (Boolean) -> Unit = { active ->
         overlayHost?.setControlsVisible(active)
+        floatingConfigHost?.onCaptureStateChanged(active)
     }
 
     /**
@@ -167,6 +172,12 @@ class TapService : AccessibilityService(), GestureSink {
         Orchestrator.attach(gestures = this, hud = overlays.hud)
         // addStateListener reports the current value immediately, so this also sets the initial state.
         ScreenCaptureService.addStateListener(captureStateListener)
+
+        floatingConfigHost?.detach()
+        floatingConfigHost = FloatingConfigHost(
+            service = this,
+            isCaptureActive = { ScreenCaptureService.isActive },
+        ).also { it.attach() }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -176,6 +187,8 @@ class TapService : AccessibilityService(), GestureSink {
         Orchestrator.detach()
         overlayHost?.hide()
         overlayHost = null
+        floatingConfigHost?.detach()
+        floatingConfigHost = null
         resetHold()
         return super.onUnbind(intent)
     }
@@ -183,6 +196,8 @@ class TapService : AccessibilityService(), GestureSink {
     override fun onDestroy() {
         ScreenCaptureService.removeStateListener(captureStateListener)
         Config.removePreferenceListener(configListener)
+        floatingConfigHost?.detach()
+        floatingConfigHost = null
         super.onDestroy()
     }
 

@@ -17,16 +17,21 @@ from the primary hue.
   `?attr/colorTertiaryContainer` (waiting on capture), `?attr/colorPrimaryContainer` (ready). The
   text on a tinted container uses the matching `on*Container` role.
 - Secondary/tertiary containers are for *state*, not for dressing up a section header.
+- The collapsed floating config button is a tonal control: `?attr/colorPrimaryContainer` fill with
+  `?attr/colorOnPrimaryContainer` icon, 4dp elevation, no stroke. A neutral
+  `colorSurfaceContainerHigh` fill read as a grey system FAB and detached it from the sea-blue
+  scheme; the tonal fill matches the app's filled-tonal icon buttons and stays distinct from the
+  solid-primary Start capture bubble.
 
 ## Type
 
 Material 3 role styles only; no custom font families, no hand-tuned `textSize`. Maximum four sizes
 per screen, minimum 12sp. Hierarchy comes from weight, color and spacing.
 
-- `HeadlineSmall` — screen/step title (wizard, setup panel).
+- `HeadlineSmall` — screen title.
 - `TitleLarge` — hero status title. `TitleMedium` — card title, readout value.
 - `BodyMedium` — section explanations. `BodySmall` — secondary values and captions.
-- `LabelLarge`/`LabelSmall` — progress and unit labels only (e.g. "Step 2 of 4", "1 px").
+- `LabelLarge`/`LabelSmall` — unit labels only (e.g. "1 px").
 - Monospace (`android:fontFamily="monospace"`) only for hex colors and pixel coordinates.
 
 ## Shape and spacing
@@ -69,18 +74,6 @@ per screen, minimum 12sp. Hierarchy comes from weight, color and spacing.
 - No icon-only circles in empty states; the title, one line of copy and the action button are enough.
 - In a button the icon travels with its label (`app:iconGravity="textStart"`); a full-width button must
   not leave the icon pinned to the far edge while the label centers.
-
-## Layout of a control card
-
-The Setup widget's controls card is the reference for any card that mixes readout and controls:
-
-1. the readout spans the full card width at the top (`Cursor 798, 900` / `■ #110E0E`);
-2. one centered cluster follows — the 156dp d-pad with a vertical pair of zoom buttons `space_l` to its
-   right, no text between them;
-3. the gesture hint closes the group as a caption, then the primary action runs full width.
-
-A d-pad's empty middle carries an 8dp neutral dot (`bg_nudge_center`, `colorOnSurfaceVariant` at 38%
-opacity) so it reads as a pad instead of a hole; the dot is `importantForAccessibility="no"`.
 
 ## Motion
 

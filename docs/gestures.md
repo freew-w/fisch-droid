@@ -47,9 +47,10 @@ blocked flag) and posts view mutations to the main thread; `FloatingControls` ta
 `isRunning`/`onToggle` callbacks. Both use `TYPE_ACCESSIBILITY_OVERLAY`; there is no
 `SYSTEM_ALERT_WINDOW` permission.
 
-`DetectionHud`'s visibility follows the "Detection overlay" switch in `MainActivity`: it is
-stored as `Config.showDetectionOverlay` (deliberately not in `Settings`, since the pipeline never
-reads it), read through `OverlayHost`'s `hudVisible` lambda, and `TapService` registers a
+`DetectionHud`'s visibility follows the "Detection overlay" switch in the floating configuration
+menu (`FloatingConfigMenu`/`FloatingConfigHost`): it is stored as `Config.showDetectionOverlay`
+(deliberately not in `Settings`, since the pipeline never reads it), read through `OverlayHost`'s
+`hudVisible` lambda, and `TapService` registers a
 `Config.addPreferenceListener` to re-apply it live — the listener stays a field because
 `SharedPreferences` holds listeners weakly. `OverlayHost.setControlsVisible` only attaches the
 start/stop bubble while `ScreenCaptureService.isActive`, driven by `addStateListener` (registered

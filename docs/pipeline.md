@@ -63,6 +63,6 @@ rectangle also needs a prefix constant and one `var` whose getter/setter go thro
 `readRegion`/`writeRegion`, writing all four keys together.
 
 Coordinates are calibrated to one landscape screen: `track_*`, `rod_control`,
-`position_gain`/`velocity_gain`, `blocked_*`, `fish_color`, edited on the main screen or in
-`setup/SetupActivity`. Recalibrate the `Config` defaults for another device; the C$ and shake
+`position_gain`/`velocity_gain`, `blocked_*`, `fish_color`, edited in the floating configuration
+menu. Recalibrate the `Config` defaults for another device; the C$ and shake
 detectors are calibration-free.

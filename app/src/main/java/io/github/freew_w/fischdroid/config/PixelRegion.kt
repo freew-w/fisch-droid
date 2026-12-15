@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid.config
 
-import java.io.Serializable
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -9,15 +8,14 @@ import kotlin.math.min
  * across or the blocked region.
  *
  * [isEmpty] is the "nothing picked yet" state: a fresh install has no region until the user picks
- * one, and [contains] is false everywhere for an empty region. Serializable because the setup
- * wizard passes the picked region back through an Intent.
+ * one, and [contains] is false everywhere for an empty region.
  */
 data class PixelRegion(
     val x: Int,
     val y: Int,
     val width: Int,
     val height: Int,
-) : Serializable {
+) {
     val isEmpty: Boolean
         get() = width <= 0 || height <= 0
 

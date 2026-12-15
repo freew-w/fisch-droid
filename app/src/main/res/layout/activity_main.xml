@@ -48,10 +48,6 @@
 
                 <include layout="@layout/main_card_hero" />
                 <include layout="@layout/main_card_automation" />
-                <include layout="@layout/main_card_blocked" />
-                <include layout="@layout/main_card_track" />
-                <include layout="@layout/main_card_color" />
-                <include layout="@layout/main_card_rod" />
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.core.widget.NestedScrollView>

@@ -20,8 +20,9 @@ Root: `FischDroidApp`, `MainActivity`, `Orchestrator` (composition root).
   `PixelRegion`.
 - `services/` — `ScreenCaptureService`, `TapService` (implements `GestureSink`, owns `OverlayHost`).
 - `overlay/` — `OverlayHost`, `DetectionHud`, `FloatingControls`.
-- `setup/` — first-run wizard, pixel picker (`SetupActivity`/`PixelPickerView`), field models.
-- `ui/` — shared view helpers (rod drop-down, system-bar insets).
+- `floating/` — in-game configuration menu (`FloatingConfigButton`, `FloatingConfigMenu`,
+  `FloatingConfigHost`, frozen-frame region/color pickers, highlights); edits `Config` live.
+- `ui/` — shared view helpers (rod profile label, hex color format, system-bar insets).
 
 `automation` depends on `detection`/`control`/`config`; `overlay` implements its HUD port; `services`
 is the Android boundary. Detectors never import overlays or services; the pipeline never reaches for
@@ -44,12 +45,11 @@ Use M3 components and theme attributes, not ad-hoc colors.
 
 ## Runtime wiring and gotchas
 
-- `MainActivity` opens `SetupWizardActivity` on first launch while `isSetupComplete` is false, i.e.
-  `!Config.trackRegion.isEmpty && !Config.blockedRegion.isEmpty`; so an install without both regions
-  always lands in the wizard, which cannot be skipped — its only ways out are back (nothing stored)
-  and the final Finish, which validates both regions before writing them. `PixelRegion.isEmpty` (width
-  or height <= 0) is "not picked", and `contains` is false then.
-- After the wizard `MainActivity` requests `POST_NOTIFICATIONS` on Android 13+, then MediaProjection
+- The main screen is only the hero card plus the automation card; all configuration (overlay switch,
+  rod detector and gains, fish color, regions) lives in the floating menu and writes `Config` live.
+  Regions start unpicked (`PixelRegion.isEmpty`: width or height <= 0; `contains` is false then) and
+  are picked from frozen frames in the floating Setup tab, which needs an active capture session.
+- `MainActivity` requests `POST_NOTIFICATIONS` on Android 13+, then MediaProjection
   consent; accepting starts `ScreenCaptureService`. Capture is gated on accessibility:
   `TapService.isEnabled(context)` reads the system's enabled-service list, `btn_toggle_capture` is
   disabled until true, the launch helpers toast `capture_requires_accessibility`, and
@@ -77,7 +77,7 @@ Use M3 components and theme attributes, not ad-hoc colors.
   `detection/PinionAriaDetectorInstrumentedTest`
   (synthetic bitmap, no asset files). `FishingPipelineTest` drives `step()` with fake
   analyzers/sinks and a deterministic clock, so no `Bitmap` is needed. Capture, overlay, gesture and
-  setup-widget behavior need a device.
+  floating-menu behavior need a device.
 
 ## Before you write
 

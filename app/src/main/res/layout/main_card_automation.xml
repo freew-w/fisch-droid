@@ -47,14 +47,5 @@
             android:text="@string/start_screen_capture"
                     app:iconGravity="textStart"
             app:icon="@drawable/ic_play" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_detection_overlay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_m"
-            android:text="@string/detection_overlay_label"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            android:textColor="?attr/colorOnSurface" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
