@@ -18,15 +18,25 @@ button and the launch helpers all gate on it.
 
 ## Hold mechanics
 
-`setHolding` holds via one continued accessibility stroke in 20 ms segments, alternating the
-endpoint by 1 px because a zero-motion continuation produces no event and is reported as
-cancelled. Release sends a final 1 ms segment with `willContinue = false`.
+`setHolding` starts one stationary stroke on the hold point with `willContinue = true` and sends
+nothing while the hold is requested: a continued stroke keeps its pointer down after the gesture
+completes, so no keep-alive events are needed and the game has no pointer motion to turn into
+camera movement. Release sends a 1 ms continuation with `willContinue = false`; its `ACTION_UP`
+is the event the system needs, so the stationary release path is accepted.
+
+A hold latches its point when the pointer goes down; `setHolding(true, ...)` while it is down does
+not move the touch. The release continuation continues from that same point.
 
 A fresh stroke starts its path on the hold point, because path start is where `ACTION_DOWN` lands.
 `setHolding`/`press` come from the worker thread, so requests and hold state marshal to the main
 thread; `press` is the finite-tap API for shakes and casts.
 
-A continuation must only be dispatched after the previous segment's result callback: the
+Do not send a zero-motion continuation to keep a hold alive: a continuation that produces no
+MotionEvent is reported as cancelled. The earlier 20 ms continuation loop worked around that by
+moving 1 px on every segment, which also made the game's camera shake and left it offset by 1 px
+after each hold.
+
+The release continuation must only be dispatched after the hold gesture's result callback: the
 dispatcher records the touch point when the system processes the gesture, so an earlier
 continuation is rejected and the still queued `ACTION_DOWN` is removed — the game receives no
 touch at all (see `holdCallback`/`gesture`).
@@ -35,8 +45,8 @@ A fresh `ACTION_DOWN` also waits `MIN_RELEASE_GAP_MS` (60 ms) after the previous
 controller toggles faster than a screen refresh, and a game that gets the pair in one input frame
 can apply the release after the press (or drop the press), then ignore every `ACTION_MOVE` for the
 rest of the minigame while `dispatchGesture` still reports success and the system pointer stays
-down. That failure is invisible here, so the gap is the only defence — do not re-press from the
-release's own callback.
+down. That failure is invisible here, so the gap is the only defence — always re-press through
+`startHold`, which enforces it.
 
 ## Overlay placement
 

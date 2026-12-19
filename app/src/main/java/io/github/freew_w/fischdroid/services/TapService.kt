@@ -23,7 +23,11 @@ class TapService : AccessibilityService(), GestureSink {
     companion object {
         private const val TAG = "TapService"
 
-        private const val STROKE_DURATION_MS = 20L
+        /**
+         * Duration of the single stroke that starts a hold. The stroke asks to continue, so its
+         * pointer stays down after the gesture completes; this duration does not bound the hold.
+         */
+        private const val HOLD_STROKE_MS = 20L
         private const val RELEASE_DURATION_MS = 1L
 
         /**
@@ -40,7 +44,6 @@ class TapService : AccessibilityService(), GestureSink {
          */
         private const val MIN_RELEASE_GAP_MS = 60L
 
-        private const val HOLD_JITTER_PX = 1f
         private const val HUD_OFFSET_PX = 150f
 
         /**
@@ -68,12 +71,15 @@ class TapService : AccessibilityService(), GestureSink {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var holdRequested = false
+
+    /**
+     * The point the current hold is anchored at. It is latched when the hold starts: a continuing
+     * stroke keeps its pointer down there, so later coordinates do not move it (the pipeline always
+     * passes the frame centre, and moving the touch would turn the game's camera). A release
+     * continues from this same point.
+     */
     private var holdX = 0f
     private var holdY = 0f
-
-    /** Where the last injected point ended up; a continuation has to start exactly here. */
-    private var pointX = 0f
-    private var pointY = 0f
 
     /** The stroke the system accepted last, and the gesture carrying it while it is in flight. */
     private var stroke: GestureDescription.StrokeDescription? = null
@@ -82,8 +88,8 @@ class TapService : AccessibilityService(), GestureSink {
     /** Uptime of the last `ACTION_UP` (or cancel) that ended a hold; see [MIN_RELEASE_GAP_MS]. */
     private var lastReleaseMs = 0L
 
-    /** Delayed re-press, kept addressable so a release in the meantime can cancel it. */
-    private val pendingPress = Runnable { startHoldSegment() }
+    /** Delayed hold start, kept addressable so a release in the meantime can cancel it. */
+    private val pendingHold = Runnable { startHold() }
 
     /**
      * The injector only learns the touch point when it *processes* the gesture, not when
@@ -97,15 +103,17 @@ class TapService : AccessibilityService(), GestureSink {
             if (gestureDescription !== gesture) return
             gesture = null
 
-            // A segment that does not ask to continue is the release: its ACTION_UP has just been
+            // A stroke that does not ask to continue is the release: its ACTION_UP has just been
             // injected, so the next DOWN has to stay away for the gap.
             val continuing = stroke?.willContinue() == true
             if (!continuing) lastReleaseMs = SystemClock.elapsedRealtime()
 
             if (holdRequested) {
-                startHoldSegment()
+                // A continuing hold stroke leaves its pointer down; there is nothing to send until
+                // the release. Only a finished release (pointer already up) needs a new press.
+                if (!continuing) startHold()
             } else if (continuing) {
-                sendEndSegment()
+                releaseHold()
             } else {
                 stroke = null
             }
@@ -115,14 +123,14 @@ class TapService : AccessibilityService(), GestureSink {
             if (gestureDescription !== gesture) return
             // The system dropped the touch (another input event arrived, or it refused the
             // continuation), so the stroke id chain is gone and the hold has to be re-pressed.
-            Log.w(TAG, "hold segment dropped")
+            Log.w(TAG, "hold gesture dropped")
             gesture = null
             stroke = null
             // The touch is gone as far as the system is concerned, so the gap applies here too.
             lastReleaseMs = SystemClock.elapsedRealtime()
 
             if (holdRequested) {
-                startHoldSegment()
+                startHold()
             }
         }
     }
@@ -235,76 +243,47 @@ class TapService : AccessibilityService(), GestureSink {
     }
 
     private fun updateHolding(hold: Boolean, x: Float, y: Float) {
-        if (hold) {
-            holdX = x
-            holdY = y
-            if (holdRequested) return
-            holdRequested = true
-            // A gesture still in flight is either a hold segment that keeps itself going or a
-            // release that ends shortly; its callback continues from here.
-            if (gesture == null) startHoldSegment()
+        if (hold == holdRequested) return
+        holdRequested = hold
+        if (!hold) {
+            releaseHold()
             return
         }
 
-        if (!holdRequested) return
-        holdRequested = false
-        if (gesture == null) {
-            if (stroke?.willContinue() == true) sendEndSegment() else resetHold()
+        // A continuing stroke has its pointer down at the current hold point, so a hold request
+        // while it exists keeps that point. A release in flight has already fixed its UP point, so
+        // a new hold request can store the point for the next press.
+        if (stroke?.willContinue() != true) {
+            holdX = x
+            holdY = y
         }
-        // Otherwise the in-flight segment ends the hold when its callback arrives.
+        if (gesture == null) startHold()
     }
 
-    private fun startHoldSegment() {
-        // Never continue a gesture the injector has not seen yet; the pending callback will.
+    private fun startHold() {
+        // Never press on top of a gesture the injector has not seen yet; the pending callback will.
         if (gesture != null) return
         // A delayed press that outlived the request (the pipeline released again in the meantime).
         if (!holdRequested) return
 
         val remainingGap = lastReleaseMs + MIN_RELEASE_GAP_MS - SystemClock.elapsedRealtime()
         if (remainingGap > 0) {
-            mainHandler.removeCallbacks(pendingPress)
-            mainHandler.postDelayed(pendingPress, remainingGap)
+            mainHandler.removeCallbacks(pendingHold)
+            mainHandler.postDelayed(pendingHold, remainingGap)
             return
         }
 
-        val previous = stroke
-        val continuing = previous != null && previous.willContinue()
-
-        val startX: Float
-        val startY: Float
-        if (continuing) {
-            startX = pointX
-            startY = pointY
-        } else {
-            // A fresh stroke starts *on* the button: the ACTION_DOWN has to land there, otherwise
-            // the gesture begins outside the control and is ignored even though it ends on it.
-            startX = holdX
-            startY = holdY
-            pointX = holdX
-            pointY = holdY
-            Log.i(TAG, "hold down at $holdX, $holdY")
-        }
-
-        // A continuation that does not move generates no MotionEvent and is reported as refused,
-        // so skirt one pixel around the hold point on every segment.
-        val endX = if (pointX == holdX) holdX + HOLD_JITTER_PX else holdX
-        val path = Path().apply {
-            moveTo(startX, startY)
-            lineTo(endX, holdY)
-        }
-
-        val next = if (continuing) {
-            previous.continueStroke(path, 0L, STROKE_DURATION_MS, true)
-        } else {
-            GestureDescription.StrokeDescription(path, 0L, STROKE_DURATION_MS, true)
-        }
-
-        pointX = endX
-        pointY = holdY
-        dispatchSegment(next)
+        // One stationary stroke starts the hold. Marking it as continuing leaves the pointer down
+        // after the gesture completes; nothing else is sent until the release, so the pointer
+        // never moves and the game has no camera drag to follow. A fresh stroke starts *on* the
+        // hold point: path start is where the ACTION_DOWN lands.
+        val path = Path().apply { moveTo(holdX, holdY) }
+        val next = GestureDescription.StrokeDescription(path, 0L, HOLD_STROKE_MS, true)
+        Log.i(TAG, "hold down at $holdX, $holdY")
+        dispatchStroke(next)
     }
 
-    private fun sendEndSegment() {
+    private fun releaseHold() {
         if (gesture != null) return
 
         val previous = stroke
@@ -314,11 +293,11 @@ class TapService : AccessibilityService(), GestureSink {
         }
 
         // A zero-length continuation is still injected as a plain ACTION_UP.
-        val path = Path().apply { moveTo(pointX, pointY) }
-        dispatchSegment(previous.continueStroke(path, 0L, RELEASE_DURATION_MS, false))
+        val path = Path().apply { moveTo(holdX, holdY) }
+        dispatchStroke(previous.continueStroke(path, 0L, RELEASE_DURATION_MS, false))
     }
 
-    private fun dispatchSegment(next: GestureDescription.StrokeDescription) {
+    private fun dispatchStroke(next: GestureDescription.StrokeDescription) {
         val nextGesture = GestureDescription.Builder().addStroke(next).build()
         stroke = next
         gesture = nextGesture
@@ -333,6 +312,6 @@ class TapService : AccessibilityService(), GestureSink {
         holdRequested = false
         stroke = null
         gesture = null
-        mainHandler.removeCallbacks(pendingPress)
+        mainHandler.removeCallbacks(pendingHold)
     }
 }
