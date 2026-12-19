@@ -25,7 +25,6 @@ object Config {
     private const val KEY_VELOCITY_GAIN = "velocity_gain"
     private const val KEY_FISH_COLOR = "fish_color"
     private const val KEY_ROD_PROFILE = "rod_profile"
-    private const val KEY_LAST_IMAGE_URI = "last_image_uri"
     private const val KEY_SHOW_DETECTION_OVERLAY = "show_detection_overlay"
 
     private var preferences: SharedPreferences? = null
@@ -114,12 +113,6 @@ object Config {
     fun removePreferenceListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
-
-    var lastImageUri: String?
-        get() = prefs.getString(KEY_LAST_IMAGE_URI, null)
-        set(value) = prefs.edit {
-            if (value == null) remove(KEY_LAST_IMAGE_URI) else putString(KEY_LAST_IMAGE_URI, value)
-        }
 
     /**
      * Reads the whole automation configuration at once. The pipeline calls this once per frame so
