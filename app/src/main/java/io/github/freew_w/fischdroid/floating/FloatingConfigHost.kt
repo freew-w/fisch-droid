@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.window.layout.WindowMetricsCalculator
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.ConfigRegion
@@ -40,8 +39,7 @@ class FloatingConfigHost(
         ContextThemeWrapper(service, R.style.Theme_FischDroid)
     private val windowManager: WindowManager =
         service.getSystemService(WindowManager::class.java)
-    private val screen: Rect =
-        WindowMetricsCalculator.getOrCreate().computeMaximumWindowMetrics(service).bounds
+    private val screen = FloatingScreen(service)
 
     private val shadowPad = service.resources.getDimensionPixelSize(R.dimen.floating_shadow_pad)
     private val buttonWindowSize =
@@ -90,13 +88,44 @@ class FloatingConfigHost(
     private val highlights: Map<ConfigRegion, RegionHighlight> =
         ConfigRegion.entries.associateWith { RegionHighlight(themedContext, windowManager) }
 
+    /**
+     * Refreshes the cached display bounds after a display rotation or resize. A portrait phone
+     * turned into a landscape game used to keep the portrait bounds, which clamped the menu and
+     * button at the portrait edge and sized the pickers to only part of the screen.
+     */
+    fun onConfigurationChanged() {
+        refreshScreen()
+    }
+
+    private fun refreshScreen() {
+        if (!screen.refresh()) return
+        fitWindowsToScreen()
+        // A frozen frame and its selection belong to the old orientation.
+        if (isPicking()) closePickers()
+    }
+
+    /** Pulls the button and menu (and shrinks the menu) back inside the current screen. */
+    private fun fitWindowsToScreen() {
+        buttonX = screen.clampX(buttonX, buttonWindowSize)
+        buttonY = screen.clampY(buttonY, buttonWindowSize)
+        updateButtonLayout()
+
+        if (menuWidth > 0 && menuHeight > 0) {
+            menuWidth = screen.fitWidth(menuWidth, minMenuWidth)
+            menuHeight = screen.fitHeight(menuHeight, minMenuHeight)
+        }
+        menuX = screen.clampX(menuX, menuWidth)
+        menuY = screen.clampY(menuY, menuHeight)
+        updateMenuLayout()
+    }
+
     fun attach() {
         if (attached) return
         attached = true
         captureActive = isCaptureActive()
         if (buttonX < 0 || buttonY < 0) {
-            buttonX = (screen.width() - buttonWindowSize - edgeMargin).coerceAtLeast(0)
-            buttonY = (screen.height() - buttonWindowSize - edgeMargin * 3).coerceAtLeast(0)
+            buttonX = (screen.width - buttonWindowSize - edgeMargin).coerceAtLeast(0)
+            buttonY = (screen.height - buttonWindowSize - edgeMargin * 3).coerceAtLeast(0)
         }
         syncButton()
     }
@@ -165,8 +194,8 @@ class FloatingConfigHost(
 
     private fun moveButton(dx: Float, dy: Float) {
         if (!buttonAttached) return
-        buttonX = (buttonX + dx.toInt()).coerceIn(0, (screen.width() - buttonWindowSize).coerceAtLeast(0))
-        buttonY = (buttonY + dy.toInt()).coerceIn(0, (screen.height() - buttonWindowSize).coerceAtLeast(0))
+        buttonX = (buttonX + dx.toInt()).coerceIn(0, (screen.width - buttonWindowSize).coerceAtLeast(0))
+        buttonY = (buttonY + dy.toInt()).coerceIn(0, (screen.height - buttonWindowSize).coerceAtLeast(0))
         updateButtonLayout()
     }
 
@@ -176,6 +205,7 @@ class FloatingConfigHost(
 
     private fun expand() {
         if (!attached || expanded) return
+        refreshScreen()
         expanded = true
         syncButton()
 
@@ -188,13 +218,13 @@ class FloatingConfigHost(
                 2 * shadowPad
             menuHeight = service.resources.getDimensionPixelSize(R.dimen.floating_menu_height) +
                 2 * shadowPad
-            menuWidth = menuWidth.coerceAtMost(screen.width())
-            menuHeight = menuHeight.coerceAtMost(screen.height())
+            menuWidth = menuWidth.coerceAtMost(screen.width)
+            menuHeight = menuHeight.coerceAtMost(screen.height)
         }
 
         // Grow out of the button's corner, like a FAB expanding into a sheet.
-        menuX = buttonX.coerceIn(0, (screen.width() - menuWidth).coerceAtLeast(0))
-        menuY = buttonY.coerceIn(0, (screen.height() - menuHeight).coerceAtLeast(0))
+        menuX = buttonX.coerceIn(0, (screen.width - menuWidth).coerceAtLeast(0))
+        menuY = buttonY.coerceIn(0, (screen.height - menuHeight).coerceAtLeast(0))
 
         val params = menuParams()
         runCatching { windowManager.addView(menu.root, params) }
@@ -234,8 +264,8 @@ class FloatingConfigHost(
                 if (!expanded) {
                     removeMenuWindow()
                     // The circle lands where the menu was, so the pair feels like one object.
-                    buttonX = menuX.coerceIn(0, (screen.width() - buttonWindowSize).coerceAtLeast(0))
-                    buttonY = menuY.coerceIn(0, (screen.height() - buttonWindowSize).coerceAtLeast(0))
+                    buttonX = menuX.coerceIn(0, (screen.width - buttonWindowSize).coerceAtLeast(0))
+                    buttonY = menuY.coerceIn(0, (screen.height - buttonWindowSize).coerceAtLeast(0))
                     syncButton()
                 }
             }
@@ -274,7 +304,6 @@ class FloatingConfigHost(
 
     /** Applies a drag of the bottom-right grip: no maximum size beyond the screen, minimum enforced. */
     private fun resizeMenu(dx: Float, dy: Float) {
-        val menu = menu ?: return
         if (!menuAttached) return
         // Sub-pixel deltas are carried over, so a slow drag does not round away to nothing.
         resizeCarryX += dx
@@ -284,19 +313,15 @@ class FloatingConfigHost(
         resizeCarryX -= stepX
         resizeCarryY -= stepY
 
-        val maxWidth = (screen.width() - menuX).coerceAtLeast(minMenuWidth)
-        val maxHeight = (screen.height() - menuY).coerceAtLeast(minMenuHeight)
+        val maxWidth = (screen.width - menuX).coerceAtLeast(minMenuWidth)
+        val maxHeight = (screen.height - menuY).coerceAtLeast(minMenuHeight)
         menuWidth = (menuWidth + stepX).coerceIn(minMenuWidth, maxWidth)
         menuHeight = (menuHeight + stepY).coerceIn(minMenuHeight, maxHeight)
-        val params = windowParamsOf(menu.root) ?: return
-        params.width = menuWidth
-        params.height = menuHeight
-        runCatching { windowManager.updateViewLayout(menu.root, params) }
+        updateMenuLayout()
     }
 
     /** Applies a drag of the menu header, keeping the whole menu on screen. */
     private fun moveMenu(dx: Float, dy: Float) {
-        val menu = menu ?: return
         if (!menuAttached) return
         moveCarryX += dx
         moveCarryY += dy
@@ -305,12 +330,21 @@ class FloatingConfigHost(
         moveCarryX -= stepX
         moveCarryY -= stepY
 
-        val nextX = (menuX + stepX).coerceIn(0, (screen.width() - menuWidth).coerceAtLeast(0))
-        val nextY = (menuY + stepY).coerceIn(0, (screen.height() - menuHeight).coerceAtLeast(0))
+        val nextX = (menuX + stepX).coerceIn(0, (screen.width - menuWidth).coerceAtLeast(0))
+        val nextY = (menuY + stepY).coerceIn(0, (screen.height - menuHeight).coerceAtLeast(0))
         if (nextX == menuX && nextY == menuY) return
         menuX = nextX
         menuY = nextY
+        updateMenuLayout()
+    }
+
+    /** Applies the host's menu size and position to the attached menu window. */
+    private fun updateMenuLayout() {
+        val menu = menu ?: return
+        if (!menuAttached) return
         val params = windowParamsOf(menu.root) ?: return
+        params.width = menuWidth
+        params.height = menuHeight
         params.x = menuX
         params.y = menuY
         runCatching { windowManager.updateViewLayout(menu.root, params) }
@@ -348,10 +382,11 @@ class FloatingConfigHost(
     private fun openRegionPicker(region: ConfigRegion) {
         if (!attached || !captureActive || isPicking()) return
         requestPickerFrame { frame ->
+            refreshScreen()
             val picker = RegionPickerOverlay(
                 context = themedContext,
                 windowManager = windowManager,
-                screenBounds = screen,
+                screenBounds = screen.bounds,
                 frame = frame,
                 onConfirm = { rect ->
                     val picked = PixelRegion(rect.left, rect.top, rect.width(), rect.height())
@@ -375,10 +410,11 @@ class FloatingConfigHost(
     private fun openPointPicker() {
         if (!attached || !captureActive || isPicking()) return
         requestPickerFrame { frame ->
+            refreshScreen()
             val picker = PointPickerOverlay(
                 context = themedContext,
                 windowManager = windowManager,
-                screenBounds = screen,
+                screenBounds = screen.bounds,
                 frame = frame,
                 onConfirm = { color ->
                     Config.fishColor = color
@@ -408,8 +444,8 @@ class FloatingConfigHost(
         pointPicker = null
         if (attached && expanded && !menuAttached) {
             val menu = menu ?: return
-            menuX = menuX.coerceIn(0, (screen.width() - menuWidth).coerceAtLeast(0))
-            menuY = menuY.coerceIn(0, (screen.height() - menuHeight).coerceAtLeast(0))
+            menuX = menuX.coerceIn(0, (screen.width - menuWidth).coerceAtLeast(0))
+            menuY = menuY.coerceIn(0, (screen.height - menuHeight).coerceAtLeast(0))
             runCatching { windowManager.addView(menu.root, menuParams()) }
             menuAttached = true
             menu.root.apply {

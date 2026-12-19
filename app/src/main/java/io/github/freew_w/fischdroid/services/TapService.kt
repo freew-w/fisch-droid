@@ -6,6 +6,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
@@ -158,6 +159,13 @@ class TapService : AccessibilityService(), GestureSink {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
     override fun onInterrupt() = Unit
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The floating windows clamp against display bounds cached at attach time; rotation
+        // (for example entering a landscape game) must refresh them.
+        floatingConfigHost?.onConfigurationChanged()
+    }
 
     override fun onServiceConnected() {
         Log.i(TAG, "onServiceConnected")
