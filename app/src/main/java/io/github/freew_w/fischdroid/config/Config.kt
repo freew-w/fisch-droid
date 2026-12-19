@@ -8,6 +8,15 @@ import io.github.freew_w.fischdroid.control.ControlTuning
 import io.github.freew_w.fischdroid.detection.TrackGeometry
 
 /**
+ * The picked rectangles stored in [Config]. Add an entry here for a new region, then a matching
+ * property below and a row in the floating setup tab.
+ */
+enum class ConfigRegion {
+    BLOCKED,
+    TRACK,
+}
+
+/**
  * Persisted, live-editable configuration. Two shapes of tunable exist here:
  *
  * - a scalar is a `var` property over one preference key, exposed once more by [snapshot];

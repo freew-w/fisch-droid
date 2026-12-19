@@ -20,6 +20,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.config.ConfigRegion
 import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.ui.toHexColor
@@ -39,30 +40,37 @@ class FloatingConfigMenu(
     private val onCollapse: () -> Unit,
     private val onResize: (dx: Float, dy: Float) -> Unit,
     private val onDrag: (dx: Float, dy: Float) -> Unit,
-    private val onPickBlockedRegion: () -> Unit,
-    private val onPickTrackRegion: () -> Unit,
-    private val onToggleBlockedHighlight: (show: Boolean) -> Unit,
-    private val onToggleTrackHighlight: (show: Boolean) -> Unit,
+    private val onPickRegion: (ConfigRegion) -> Unit,
+    private val onToggleRegionHighlight: (ConfigRegion, Boolean) -> Unit,
     private val onPickColor: () -> Unit,
     private val onRequestImeFocus: (View) -> Unit,
     private val onReleaseImeFocus: () -> Unit,
 ) {
-
-    /** Display-only: whether each region's preview rectangle is on screen. */
-    private var blockedHighlightShown = false
-    private var trackHighlightShown = false
 
     val root: View = LayoutInflater.from(context).inflate(R.layout.view_floating_menu, null, false)
 
     private val card = root.findViewById<MaterialCardView>(R.id.floating_menu_card)
     private val rail = root.findViewById<NavigationRailView>(R.id.floating_nav_rail)
 
-    private val blockedValue = root.findViewById<TextView>(R.id.floating_blocked_value)
-    private val trackValue = root.findViewById<TextView>(R.id.floating_track_value)
-    private val blockedPick = root.findViewById<View>(R.id.floating_blocked_pick)
-    private val trackPick = root.findViewById<View>(R.id.floating_track_pick)
-    private val blockedToggle = root.findViewById<MaterialButton>(R.id.floating_blocked_toggle)
-    private val trackToggle = root.findViewById<MaterialButton>(R.id.floating_track_toggle)
+    /** One row per picked region; the menu and the host share the same [ConfigRegion] keys. */
+    private val regionRows: Map<ConfigRegion, RegionRow> = listOf(
+        RegionRow(
+            region = ConfigRegion.BLOCKED,
+            rowRoot = root.findViewById(R.id.floating_blocked_row),
+            titleRes = R.string.section_blocked_title,
+            bodyRes = R.string.section_blocked_body,
+            formatRes = R.string.blocked_region_value,
+            current = { Config.blockedRegion },
+        ),
+        RegionRow(
+            region = ConfigRegion.TRACK,
+            rowRoot = root.findViewById(R.id.floating_track_row),
+            titleRes = R.string.section_track_title,
+            bodyRes = R.string.section_track_body,
+            formatRes = R.string.track_region_value,
+            current = { Config.trackRegion },
+        ),
+    ).associateBy { it.region }
 
     private val colorSwatch = root.findViewById<View>(R.id.floating_color_swatch)
     private val colorHex = root.findViewById<TextView>(R.id.floating_color_hex)
@@ -78,7 +86,7 @@ class FloatingConfigMenu(
     private val kpInput = root.findViewById<TextInputEditText>(R.id.floating_kp)
     private val kdInput = root.findViewById<TextInputEditText>(R.id.floating_kd)
 
-    private val pickButtons = listOf(blockedPick, trackPick, colorPick)
+    private val pickButtons = regionRows.values.map { it.pickButton } + colorPick
     private val tabContent = listOf(
         R.id.floating_tab_main to R.id.floating_content_main,
         R.id.floating_tab_setup to R.id.floating_content_setup,
@@ -107,31 +115,9 @@ class FloatingConfigMenu(
         rail.selectedItemId = R.id.floating_tab_main
         showTab(R.id.floating_tab_main)
 
-        blockedPick.setOnClickListener {
-            onReleaseImeFocus()
-            onPickBlockedRegion()
-        }
-        trackPick.setOnClickListener {
-            onReleaseImeFocus()
-            onPickTrackRegion()
-        }
         colorPick.setOnClickListener {
             onReleaseImeFocus()
             onPickColor()
-        }
-        blockedToggle.setOnClickListener {
-            onReleaseImeFocus()
-            val show = !blockedHighlightShown
-            blockedHighlightShown = show
-            refreshToggle(blockedToggle, show && !Config.blockedRegion.isEmpty)
-            onToggleBlockedHighlight(show)
-        }
-        trackToggle.setOnClickListener {
-            onReleaseImeFocus()
-            val show = !trackHighlightShown
-            trackHighlightShown = show
-            refreshToggle(trackToggle, show && !Config.trackRegion.isEmpty)
-            onToggleTrackHighlight(show)
         }
 
         overlaySwitch.isChecked = Config.showDetectionOverlay
@@ -292,57 +278,71 @@ class FloatingConfigMenu(
         }
     }
 
-    /** Re-renders both region rows from [Config]. */
+    /** Re-renders every region row from [Config]. */
     fun renderRegions() {
-        renderRegion(
-            region = Config.blockedRegion,
-            valueView = blockedValue,
-            toggle = blockedToggle,
-            shown = blockedHighlightShown,
-            formatRes = R.string.blocked_region_value,
-        )
-        renderRegion(
-            region = Config.trackRegion,
-            valueView = trackValue,
-            toggle = trackToggle,
-            shown = trackHighlightShown,
-            formatRes = R.string.track_region_value,
-        )
-    }
-
-    private fun renderRegion(
-        region: PixelRegion,
-        valueView: TextView,
-        toggle: MaterialButton,
-        shown: Boolean,
-        formatRes: Int,
-    ) {
-        val picked = !region.isEmpty
-        valueView.text = if (!picked) {
-            root.context.getString(R.string.floating_region_unset)
-        } else {
-            root.context.getString(formatRes, region.x, region.y, region.width, region.height)
-        }
-        toggle.isEnabled = picked
-        refreshToggle(toggle, shown && picked)
-    }
-
-    private fun refreshToggle(toggle: MaterialButton, shown: Boolean) {
-        toggle.setText(if (shown) R.string.floating_hide else R.string.floating_show)
+        regionRows.values.forEach { it.render() }
     }
 
     /** Whether a region's preview rectangle is currently shown; used by the host to resync. */
-    fun isHighlightShown(blocked: Boolean): Boolean =
-        if (blocked) blockedHighlightShown else trackHighlightShown
+    fun isHighlightShown(region: ConfigRegion): Boolean =
+        regionRows.getValue(region).highlightShown
 
     /** Syncs one Show/Hide button with whether its region highlight is on screen. */
-    fun setHighlightShown(blocked: Boolean, shown: Boolean) {
-        if (blocked) {
-            blockedHighlightShown = shown
-            refreshToggle(blockedToggle, shown && !Config.blockedRegion.isEmpty)
-        } else {
-            trackHighlightShown = shown
-            refreshToggle(trackToggle, shown && !Config.trackRegion.isEmpty)
+    fun setHighlightShown(region: ConfigRegion, shown: Boolean) {
+        regionRows.getValue(region).setHighlightShown(shown)
+    }
+
+    /** One picked-region row: coordinate readout, Show/Hide label and its display-only flag. */
+    private inner class RegionRow(
+        val region: ConfigRegion,
+        rowRoot: View,
+        titleRes: Int,
+        bodyRes: Int,
+        private val formatRes: Int,
+        private val current: () -> PixelRegion,
+    ) {
+        val pickButton: View = rowRoot.findViewById(R.id.floating_region_pick)
+        private val value = rowRoot.findViewById<TextView>(R.id.floating_region_value)
+        private val toggle = rowRoot.findViewById<MaterialButton>(R.id.floating_region_toggle)
+
+        var highlightShown = false
+            private set
+
+        init {
+            rowRoot.findViewById<TextView>(R.id.floating_region_title).setText(titleRes)
+            rowRoot.findViewById<TextView>(R.id.floating_region_body).setText(bodyRes)
+            pickButton.setOnClickListener {
+                onReleaseImeFocus()
+                onPickRegion(region)
+            }
+            toggle.setOnClickListener {
+                onReleaseImeFocus()
+                highlightShown = !highlightShown
+                renderToggle()
+                onToggleRegionHighlight(region, highlightShown)
+            }
+        }
+
+        fun render() {
+            val region = current()
+            val picked = !region.isEmpty
+            value.text = if (!picked) {
+                root.context.getString(R.string.floating_region_unset)
+            } else {
+                root.context.getString(formatRes, region.x, region.y, region.width, region.height)
+            }
+            toggle.isEnabled = picked
+            renderToggle()
+        }
+
+        fun setHighlightShown(shown: Boolean) {
+            highlightShown = shown
+            renderToggle()
+        }
+
+        private fun renderToggle() {
+            val shown = highlightShown && !current().isEmpty
+            toggle.setText(if (shown) R.string.floating_hide else R.string.floating_show)
         }
     }
 

@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.window.layout.WindowMetricsCalculator
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.config.ConfigRegion
 import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.services.ScreenCaptureService
 
@@ -86,8 +87,8 @@ class FloatingConfigHost(
     private var regionPicker: RegionPickerOverlay? = null
     private var pointPicker: PointPickerOverlay? = null
 
-    private val blockedHighlight = RegionHighlight(themedContext, windowManager)
-    private val trackHighlight = RegionHighlight(themedContext, windowManager)
+    private val highlights: Map<ConfigRegion, RegionHighlight> =
+        ConfigRegion.entries.associateWith { RegionHighlight(themedContext, windowManager) }
 
     fun attach() {
         if (attached) return
@@ -106,8 +107,7 @@ class FloatingConfigHost(
         closePickers()
         removeButtonWindow()
         removeMenuWindow()
-        blockedHighlight.hide()
-        trackHighlight.hide()
+        highlights.values.forEach { it.hide() }
         expanded = false
     }
 
@@ -118,8 +118,7 @@ class FloatingConfigHost(
         if (!active) {
             closePickers()
             hideHighlights()
-            menu?.setHighlightShown(blocked = true, shown = false)
-            menu?.setHighlightShown(blocked = false, shown = false)
+            ConfigRegion.entries.forEach { menu?.setHighlightShown(it, shown = false) }
             // The menu belongs to a capture session, so stopping capture closes it.
             if (expanded) collapse()
         }
@@ -248,10 +247,8 @@ class FloatingConfigHost(
         onCollapse = ::collapse,
         onResize = ::resizeMenu,
         onDrag = ::moveMenu,
-        onPickBlockedRegion = { openRegionPicker(blocked = true) },
-        onPickTrackRegion = { openRegionPicker(blocked = false) },
-        onToggleBlockedHighlight = { show -> setRegionHighlight(blocked = true, show = show) },
-        onToggleTrackHighlight = { show -> setRegionHighlight(blocked = false, show = show) },
+        onPickRegion = { region -> openRegionPicker(region) },
+        onToggleRegionHighlight = { region, show -> setRegionHighlight(region, show) },
         onPickColor = ::openPointPicker,
         onRequestImeFocus = imeFocus::take,
         onReleaseImeFocus = imeFocus::release,
@@ -348,7 +345,7 @@ class FloatingConfigHost(
         }
     }
 
-    private fun openRegionPicker(blocked: Boolean) {
+    private fun openRegionPicker(region: ConfigRegion) {
         if (!attached || !captureActive || isPicking()) return
         requestPickerFrame { frame ->
             val picker = RegionPickerOverlay(
@@ -357,12 +354,12 @@ class FloatingConfigHost(
                 screenBounds = screen,
                 frame = frame,
                 onConfirm = { rect ->
-                    val region = PixelRegion(rect.left, rect.top, rect.width(), rect.height())
-                    if (blocked) Config.blockedRegion = region else Config.trackRegion = region
+                    val picked = PixelRegion(rect.left, rect.top, rect.width(), rect.height())
+                    setConfigRegion(region, picked)
                     val menu = ensureMenu()
                     // A changed region invalidates its old highlight and resets the Show/Hide button.
-                    menu.setHighlightShown(blocked, shown = false)
-                    applyHighlight(blocked, show = false)
+                    menu.setHighlightShown(region, shown = false)
+                    applyHighlight(region, show = false)
                     menu.renderRegions()
                     closePickers()
                 },
@@ -425,19 +422,23 @@ class FloatingConfigHost(
     }
 
     /** Shows or hides one region's display-only rectangle and syncs its Show/Hide button. */
-    private fun setRegionHighlight(blocked: Boolean, show: Boolean) {
+    private fun setRegionHighlight(region: ConfigRegion, show: Boolean) {
         val menu = menu ?: return
-        applyHighlight(blocked, show)
-        menu.setHighlightShown(blocked, show)
+        applyHighlight(region, show)
+        menu.setHighlightShown(region, show)
     }
 
-    private fun applyHighlight(blocked: Boolean, show: Boolean) {
-        val highlight = if (blocked) blockedHighlight else trackHighlight
-        val region = (if (blocked) Config.blockedRegion else Config.trackRegion)
-            .takeUnless { it.isEmpty }
-        if (show && region != null && captureActive) {
+    private fun applyHighlight(region: ConfigRegion, show: Boolean) {
+        val highlight = highlights.getValue(region)
+        val selected = configRegion(region).takeUnless { it.isEmpty }
+        if (show && selected != null && captureActive) {
             highlight.show(
-                Rect(region.x, region.y, region.x + region.width, region.y + region.height),
+                Rect(
+                    selected.x,
+                    selected.y,
+                    selected.x + selected.width,
+                    selected.y + selected.height,
+                ),
                 RegionHighlight.accentFor(themedContext),
             )
         } else {
@@ -445,15 +446,25 @@ class FloatingConfigHost(
         }
     }
 
+    private fun configRegion(region: ConfigRegion): PixelRegion = when (region) {
+        ConfigRegion.BLOCKED -> Config.blockedRegion
+        ConfigRegion.TRACK -> Config.trackRegion
+    }
+
+    private fun setConfigRegion(region: ConfigRegion, value: PixelRegion) {
+        when (region) {
+            ConfigRegion.BLOCKED -> Config.blockedRegion = value
+            ConfigRegion.TRACK -> Config.trackRegion = value
+        }
+    }
+
     private fun syncHighlights() {
         val menu = menu ?: return
-        applyHighlight(blocked = true, show = menu.isHighlightShown(blocked = true))
-        applyHighlight(blocked = false, show = menu.isHighlightShown(blocked = false))
+        ConfigRegion.entries.forEach { applyHighlight(it, show = menu.isHighlightShown(it)) }
     }
 
     private fun hideHighlights() {
-        blockedHighlight.hide()
-        trackHighlight.hide()
+        highlights.values.forEach { it.hide() }
     }
 
     private fun isPicking(): Boolean = regionPicker != null || pointPicker != null
