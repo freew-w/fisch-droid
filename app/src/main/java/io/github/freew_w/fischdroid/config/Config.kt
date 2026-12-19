@@ -9,7 +9,7 @@ import io.github.freew_w.fischdroid.detection.TrackGeometry
 
 /**
  * The picked rectangles stored in [Config]. Add an entry here for a new region, then a matching
- * property below and a row in the floating setup tab.
+ * property and [Config.region]/[Config.setRegion] branch below, and a row in the setup tab.
  */
 enum class ConfigRegion {
     BLOCKED,
@@ -91,6 +91,20 @@ object Config {
     var blockedRegion: PixelRegion
         get() = readRegion(REGION_BLOCKED)
         set(value) = writeRegion(REGION_BLOCKED, value)
+
+    /** The picked rectangle for [region]; an unpicked region reads as empty. */
+    fun region(region: ConfigRegion): PixelRegion = when (region) {
+        ConfigRegion.BLOCKED -> blockedRegion
+        ConfigRegion.TRACK -> trackRegion
+    }
+
+    /** Replaces the picked rectangle for [region]. */
+    fun setRegion(region: ConfigRegion, value: PixelRegion) {
+        when (region) {
+            ConfigRegion.BLOCKED -> blockedRegion = value
+            ConfigRegion.TRACK -> trackRegion = value
+        }
+    }
 
     var fishColor: Int
         get() = prefs.getInt(KEY_FISH_COLOR, Color.rgb(67, 75, 91))

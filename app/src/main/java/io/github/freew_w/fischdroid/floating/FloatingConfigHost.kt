@@ -124,8 +124,11 @@ class FloatingConfigHost(
         attached = true
         captureActive = isCaptureActive()
         if (buttonX < 0 || buttonY < 0) {
-            buttonX = (screen.width - buttonWindowSize - edgeMargin).coerceAtLeast(0)
-            buttonY = (screen.height - buttonWindowSize - edgeMargin * 3).coerceAtLeast(0)
+            buttonX = screen.clampX(screen.width - buttonWindowSize - edgeMargin, buttonWindowSize)
+            buttonY = screen.clampY(
+                screen.height - buttonWindowSize - edgeMargin * 3,
+                buttonWindowSize,
+            )
         }
         syncButton()
     }
@@ -136,7 +139,7 @@ class FloatingConfigHost(
         closePickers()
         removeButtonWindow()
         removeMenuWindow()
-        highlights.values.forEach { it.hide() }
+        hideHighlights()
         expanded = false
     }
 
@@ -194,8 +197,8 @@ class FloatingConfigHost(
 
     private fun moveButton(dx: Float, dy: Float) {
         if (!buttonAttached) return
-        buttonX = (buttonX + dx.toInt()).coerceIn(0, (screen.width - buttonWindowSize).coerceAtLeast(0))
-        buttonY = (buttonY + dy.toInt()).coerceIn(0, (screen.height - buttonWindowSize).coerceAtLeast(0))
+        buttonX = screen.clampX(buttonX + dx.toInt(), buttonWindowSize)
+        buttonY = screen.clampY(buttonY + dy.toInt(), buttonWindowSize)
         updateButtonLayout()
     }
 
@@ -218,13 +221,13 @@ class FloatingConfigHost(
                 2 * shadowPad
             menuHeight = service.resources.getDimensionPixelSize(R.dimen.floating_menu_height) +
                 2 * shadowPad
-            menuWidth = menuWidth.coerceAtMost(screen.width)
-            menuHeight = menuHeight.coerceAtMost(screen.height)
+            menuWidth = screen.fitWidth(menuWidth, minMenuWidth)
+            menuHeight = screen.fitHeight(menuHeight, minMenuHeight)
         }
 
         // Grow out of the button's corner, like a FAB expanding into a sheet.
-        menuX = buttonX.coerceIn(0, (screen.width - menuWidth).coerceAtLeast(0))
-        menuY = buttonY.coerceIn(0, (screen.height - menuHeight).coerceAtLeast(0))
+        menuX = screen.clampX(buttonX, menuWidth)
+        menuY = screen.clampY(buttonY, menuHeight)
 
         val params = menuParams()
         runCatching { windowManager.addView(menu.root, params) }
@@ -264,8 +267,8 @@ class FloatingConfigHost(
                 if (!expanded) {
                     removeMenuWindow()
                     // The circle lands where the menu was, so the pair feels like one object.
-                    buttonX = menuX.coerceIn(0, (screen.width - buttonWindowSize).coerceAtLeast(0))
-                    buttonY = menuY.coerceIn(0, (screen.height - buttonWindowSize).coerceAtLeast(0))
+                    buttonX = screen.clampX(menuX, buttonWindowSize)
+                    buttonY = screen.clampY(menuY, buttonWindowSize)
                     syncButton()
                 }
             }
@@ -313,10 +316,8 @@ class FloatingConfigHost(
         resizeCarryX -= stepX
         resizeCarryY -= stepY
 
-        val maxWidth = (screen.width - menuX).coerceAtLeast(minMenuWidth)
-        val maxHeight = (screen.height - menuY).coerceAtLeast(minMenuHeight)
-        menuWidth = (menuWidth + stepX).coerceIn(minMenuWidth, maxWidth)
-        menuHeight = (menuHeight + stepY).coerceIn(minMenuHeight, maxHeight)
+        menuWidth = screen.fitWidthAt(menuX, menuWidth + stepX, minMenuWidth)
+        menuHeight = screen.fitHeightAt(menuY, menuHeight + stepY, minMenuHeight)
         updateMenuLayout()
     }
 
@@ -330,8 +331,8 @@ class FloatingConfigHost(
         moveCarryX -= stepX
         moveCarryY -= stepY
 
-        val nextX = (menuX + stepX).coerceIn(0, (screen.width - menuWidth).coerceAtLeast(0))
-        val nextY = (menuY + stepY).coerceIn(0, (screen.height - menuHeight).coerceAtLeast(0))
+        val nextX = screen.clampX(menuX + stepX, menuWidth)
+        val nextY = screen.clampY(menuY + stepY, menuHeight)
         if (nextX == menuX && nextY == menuY) return
         menuX = nextX
         menuY = nextY
@@ -390,7 +391,7 @@ class FloatingConfigHost(
                 frame = frame,
                 onConfirm = { rect ->
                     val picked = PixelRegion(rect.left, rect.top, rect.width(), rect.height())
-                    setConfigRegion(region, picked)
+                    Config.setRegion(region, picked)
                     val menu = ensureMenu()
                     // A changed region invalidates its old highlight and resets the Show/Hide button.
                     menu.setHighlightShown(region, shown = false)
@@ -444,8 +445,8 @@ class FloatingConfigHost(
         pointPicker = null
         if (attached && expanded && !menuAttached) {
             val menu = menu ?: return
-            menuX = menuX.coerceIn(0, (screen.width - menuWidth).coerceAtLeast(0))
-            menuY = menuY.coerceIn(0, (screen.height - menuHeight).coerceAtLeast(0))
+            menuX = screen.clampX(menuX, menuWidth)
+            menuY = screen.clampY(menuY, menuHeight)
             runCatching { windowManager.addView(menu.root, menuParams()) }
             menuAttached = true
             menu.root.apply {
@@ -466,7 +467,7 @@ class FloatingConfigHost(
 
     private fun applyHighlight(region: ConfigRegion, show: Boolean) {
         val highlight = highlights.getValue(region)
-        val selected = configRegion(region).takeUnless { it.isEmpty }
+        val selected = Config.region(region).takeUnless { it.isEmpty }
         if (show && selected != null && captureActive) {
             highlight.show(
                 Rect(
@@ -479,18 +480,6 @@ class FloatingConfigHost(
             )
         } else {
             highlight.hide()
-        }
-    }
-
-    private fun configRegion(region: ConfigRegion): PixelRegion = when (region) {
-        ConfigRegion.BLOCKED -> Config.blockedRegion
-        ConfigRegion.TRACK -> Config.trackRegion
-    }
-
-    private fun setConfigRegion(region: ConfigRegion, value: PixelRegion) {
-        when (region) {
-            ConfigRegion.BLOCKED -> Config.blockedRegion = value
-            ConfigRegion.TRACK -> Config.trackRegion = value
         }
     }
 
@@ -513,15 +502,15 @@ class FloatingConfigHost(
         focusable: Boolean,
     ): WindowManager.LayoutParams {
         // NO_LIMITS keeps x/y in absolute screen space, matching the picker windows' bounds.
-        var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        if (!focusable) {
-            flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        } else {
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             // Lets the soft keyboard attach to the Kp/Kd fields inside a floating window.
-            flags = flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-        }
+            if (focusable) {
+                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            } else {
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
         return WindowManager.LayoutParams(
             width,
             height,

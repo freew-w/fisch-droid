@@ -21,7 +21,6 @@ import com.google.android.material.textfield.TextInputLayout
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.ConfigRegion
-import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.ui.toHexColor
 import io.github.freew_w.fischdroid.ui.rodProfileLabel
@@ -60,7 +59,6 @@ class FloatingConfigMenu(
             titleRes = R.string.section_blocked_title,
             bodyRes = R.string.section_blocked_body,
             formatRes = R.string.blocked_region_value,
-            current = { Config.blockedRegion },
         ),
         RegionRow(
             region = ConfigRegion.TRACK,
@@ -68,7 +66,6 @@ class FloatingConfigMenu(
             titleRes = R.string.section_track_title,
             bodyRes = R.string.section_track_body,
             formatRes = R.string.track_region_value,
-            current = { Config.trackRegion },
         ),
     ).associateBy { it.region }
 
@@ -299,7 +296,6 @@ class FloatingConfigMenu(
         titleRes: Int,
         bodyRes: Int,
         private val formatRes: Int,
-        private val current: () -> PixelRegion,
     ) {
         val pickButton: View = rowRoot.findViewById(R.id.floating_region_pick)
         private val value = rowRoot.findViewById<TextView>(R.id.floating_region_value)
@@ -324,12 +320,18 @@ class FloatingConfigMenu(
         }
 
         fun render() {
-            val region = current()
-            val picked = !region.isEmpty
+            val pickedRegion = Config.region(region)
+            val picked = !pickedRegion.isEmpty
             value.text = if (!picked) {
                 root.context.getString(R.string.floating_region_unset)
             } else {
-                root.context.getString(formatRes, region.x, region.y, region.width, region.height)
+                root.context.getString(
+                    formatRes,
+                    pickedRegion.x,
+                    pickedRegion.y,
+                    pickedRegion.width,
+                    pickedRegion.height,
+                )
             }
             toggle.isEnabled = picked
             renderToggle()
@@ -341,7 +343,7 @@ class FloatingConfigMenu(
         }
 
         private fun renderToggle() {
-            val shown = highlightShown && !current().isEmpty
+            val shown = highlightShown && !Config.region(region).isEmpty
             toggle.setText(if (shown) R.string.floating_hide else R.string.floating_show)
         }
     }

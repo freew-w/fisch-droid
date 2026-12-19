@@ -43,4 +43,12 @@ class FloatingScreen(context: Context) {
     /** Shrinks [windowHeight] to fit; never below [minHeight] unless the screen itself is smaller. */
     fun fitHeight(windowHeight: Int, minHeight: Int): Int =
         windowHeight.coerceIn(minHeight.coerceAtMost(height), height)
+
+    /** Fits [windowWidth] between [minWidth] and the space from [x] to the right screen edge. */
+    fun fitWidthAt(x: Int, windowWidth: Int, minWidth: Int): Int =
+        windowWidth.coerceIn(minWidth, (width - x).coerceAtLeast(minWidth))
+
+    /** Fits [windowHeight] between [minHeight] and the space from [y] to the bottom screen edge. */
+    fun fitHeightAt(y: Int, windowHeight: Int, minHeight: Int): Int =
+        windowHeight.coerceIn(minHeight, (height - y).coerceAtLeast(minHeight))
 }
