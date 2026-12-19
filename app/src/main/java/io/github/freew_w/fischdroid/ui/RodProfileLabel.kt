@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.RodProfile
 
-/** String resource for a rod profile, shared by the floating menu's drop-down and the pipeline. */
+/** String resource for a rod profile, shared by the floating menu's drop-down. */
 @StringRes
 fun rodProfileLabel(profile: RodProfile): Int = when (profile) {
     RodProfile.GENERIC -> R.string.rod_profile_generic

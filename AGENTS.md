@@ -15,9 +15,10 @@ Root: `FischDroidApp`, `MainActivity`, `Orchestrator` (composition root).
 - `detection/` — `MinigameDetector`, `PinionAriaDetector`, `RuinousOathDetector`, `CoinsDetector`, `ShakeDetector`,
   interfaces in `Analyzers.kt`, `DetectionSpec`, `TrackGeometry`, `Detections.kt`,
   `MinigameObservation`.
-- `control/` — `BarController` (PD loop), `ControlTuning`.
+- `control/` — `BarController` (PD loop), `ControlTuning`, `RodPolicy` (`Rod` = detector + target
+  rule, one per rod).
 - `config/` — `Config` (SharedPreferences), `Settings` (per-frame snapshot), `RodProfile`,
-  `PixelRegion`.
+  `ConfigRegion`, `PixelRegion`.
 - `services/` — `ScreenCaptureService`, `TapService` (implements `GestureSink`, owns `OverlayHost`).
 - `overlay/` — `OverlayHost`, `DetectionHud`, `FloatingControls`.
 - `floating/` — in-game configuration menu (`FloatingConfigButton`, `FloatingConfigMenu`,
@@ -63,8 +64,9 @@ Use M3 components and theme attributes, not ad-hoc colors.
   their own work to the main thread. `CaptureSession` is the single source of truth for active
   capture resources; preserve its null-field/re-entrancy handling when editing start, reconfigure,
   or release.
-- Game-state decisions live only in `FishingPipeline.step`: cast cadence, shake tapping, the rod
-  profiles, and the blocked-region rule. Details: `docs/pipeline.md`.
+- Game-state decisions live only in `FishingPipeline.step`: cast cadence, shake tapping and the
+  blocked-region rule. The per-rod target rule lives in `control/RodPolicy.kt`. Details:
+  `docs/pipeline.md`.
 - Gestures and overlays: how `TapService.setHolding` keeps one continued stroke alive, the
   release-gap rule, and overlay placement/visibility. Details: `docs/gestures.md`.
 
@@ -73,7 +75,8 @@ Use M3 components and theme attributes, not ad-hoc colors.
 - `ScreenCaptureService` has no frame dump; add temporary debug saving and remove it before
   committing. New frame fixtures go under `app/src/test/resources/`.
 - Host tests: `control/BarControllerTest`, `config/PixelRegionTest`,
-  `automation/FishingPipelineTest`, `detection/RuinousOathDetectorTest`; instrumented:
+  `automation/FishingPipelineTest`, `detection/RuinousOathDetectorTest`,
+  `floating/MagnifierPlacementTest`; instrumented:
   `detection/PinionAriaDetectorInstrumentedTest`
   (synthetic bitmap, no asset files). `FishingPipelineTest` drives `step()` with fake
   analyzers/sinks and a deterministic clock, so no `Bitmap` is needed. Capture, overlay, gesture and
