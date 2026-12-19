@@ -2,11 +2,8 @@ package io.github.freew_w.fischdroid.floating
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
@@ -16,7 +13,6 @@ import io.github.freew_w.fischdroid.R
 import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.ConfigRegion
 import io.github.freew_w.fischdroid.config.PixelRegion
-import io.github.freew_w.fischdroid.services.ScreenCaptureService
 
 /**
  * Hosts the floating configuration menu in the accessibility service.
@@ -81,6 +77,18 @@ class FloatingConfigHost(
 
     private val imeFocus =
         MenuImeFocus(service, windowManager, { menu?.root }, { menuAttached })
+
+    private val pickerFrames = PickerFrameCapture(
+        isReady = { attached && captureActive },
+        isMenuShown = { expanded && menuAttached },
+        showMarker = { menu?.showPickerMarker() },
+        isImeFocused = { imeFocus.focusable },
+        releaseIme = imeFocus::release,
+        hideMenu = ::hideMenuForPicker,
+        restoreMenu = ::closePickers,
+        refreshScreen = ::refreshScreen,
+        onNoCapture = { toast(R.string.floating_pick_needs_capture) },
+    )
 
     private var regionPicker: RegionPickerOverlay? = null
     private var pointPicker: PointPickerOverlay? = null
@@ -250,6 +258,7 @@ class FloatingConfigHost(
 
     private fun collapse() {
         if (!expanded) return
+        cancelPickerHandshake()
         imeFocus.release()
         expanded = false
         val menu = menu ?: return
@@ -308,6 +317,7 @@ class FloatingConfigHost(
     /** Applies a drag of the bottom-right grip: no maximum size beyond the screen, minimum enforced. */
     private fun resizeMenu(dx: Float, dy: Float) {
         if (!menuAttached) return
+        if (pickerFrames.isPending) cancelPickerHandshake()
         // Sub-pixel deltas are carried over, so a slow drag does not round away to nothing.
         resizeCarryX += dx
         resizeCarryY += dy
@@ -324,6 +334,7 @@ class FloatingConfigHost(
     /** Applies a drag of the menu header, keeping the whole menu on screen. */
     private fun moveMenu(dx: Float, dy: Float) {
         if (!menuAttached) return
+        if (pickerFrames.isPending) cancelPickerHandshake()
         moveCarryX += dx
         moveCarryY += dy
         val stepX = moveCarryX.toInt()
@@ -355,35 +366,9 @@ class FloatingConfigHost(
 
     // region pickers
 
-    /**
-     * Copies the next frame for a picker. If the menu held IME focus, releasing it needs a short
-     * settle before the copy: the system bars hide and the game relayouts first, so the frozen
-     * frame matches the playing layout instead of the raised, bars-visible one.
-     */
-    private fun requestPickerFrame(callback: (Bitmap) -> Unit) {
-        val hadImeFocus = imeFocus.focusable
-        imeFocus.release()
-        val request = {
-            ScreenCaptureService.requestFrame { frame ->
-                if (!attached || !captureActive) return@requestFrame
-                if (frame == null) {
-                    toast(R.string.floating_pick_needs_capture)
-                    return@requestFrame
-                }
-                callback(frame)
-            }
-        }
-        if (hadImeFocus) {
-            Handler(Looper.getMainLooper()).postDelayed({ request() }, IME_SETTLE_MS)
-        } else {
-            request()
-        }
-    }
-
     private fun openRegionPicker(region: ConfigRegion) {
         if (!attached || !captureActive || isPicking()) return
-        requestPickerFrame { frame ->
-            refreshScreen()
+        pickerFrames.request { frame ->
             val picker = RegionPickerOverlay(
                 context = themedContext,
                 windowManager = windowManager,
@@ -403,15 +388,13 @@ class FloatingConfigHost(
             )
             // Assigned first so isPicking() already hides the collapsed button.
             regionPicker = picker
-            hideMenuForPicker()
             picker.show()
         }
     }
 
     private fun openPointPicker() {
         if (!attached || !captureActive || isPicking()) return
-        requestPickerFrame { frame ->
-            refreshScreen()
+        pickerFrames.request { frame ->
             val picker = PointPickerOverlay(
                 context = themedContext,
                 windowManager = windowManager,
@@ -425,7 +408,6 @@ class FloatingConfigHost(
                 onCancel = ::closePickers,
             )
             pointPicker = picker
-            hideMenuForPicker()
             picker.show()
         }
     }
@@ -439,6 +421,7 @@ class FloatingConfigHost(
     }
 
     private fun closePickers() {
+        cancelPickerHandshake()
         regionPicker?.dismiss()
         regionPicker = null
         pointPicker?.dismiss()
@@ -456,6 +439,12 @@ class FloatingConfigHost(
         }
         syncHighlights()
         syncButton()
+    }
+
+    /** Drops an in-flight picker handshake; its late frames are recycled. */
+    private fun cancelPickerHandshake() {
+        pickerFrames.cancel()
+        menu?.hidePickerMarker()
     }
 
     /** Shows or hides one region's display-only rectangle and syncs its Show/Hide button. */
@@ -492,7 +481,8 @@ class FloatingConfigHost(
         highlights.values.forEach { it.hide() }
     }
 
-    private fun isPicking(): Boolean = regionPicker != null || pointPicker != null
+    private fun isPicking(): Boolean =
+        pickerFrames.isPending || regionPicker != null || pointPicker != null
 
     // endregion
 
@@ -533,6 +523,5 @@ class FloatingConfigHost(
         const val EXPAND_MS = 180L
         const val COLLAPSE_MS = 140L
         const val PICKER_RETURN_MS = 120L
-        const val IME_SETTLE_MS = 400L
     }
 }

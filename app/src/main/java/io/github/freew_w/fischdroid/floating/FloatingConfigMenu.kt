@@ -2,6 +2,7 @@ package io.github.freew_w.fischdroid.floating
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -73,6 +74,7 @@ class FloatingConfigMenu(
     private val colorHex = root.findViewById<TextView>(R.id.floating_color_hex)
     private val colorPick = root.findViewById<View>(R.id.floating_color_pick)
     private val overlaySwitch = root.findViewById<MaterialSwitch>(R.id.floating_overlay_switch)
+    private val pickerMarker = root.findViewById<View>(R.id.floating_picker_marker)
 
     private val profileDropdown =
         root.findViewById<MaterialAutoCompleteTextView>(R.id.floating_rod_profile)
@@ -97,6 +99,8 @@ class FloatingConfigMenu(
                 (SURFACE_ALPHA * 255).toInt(),
             ),
         )
+        // Capture sentinel, not UI: PickerFrameCapture reads this pixel back from the stream.
+        pickerMarker.setBackgroundColor(Color.MAGENTA)
 
         root.findViewById<ResizeGripView>(R.id.floating_resize_grip)
             .onResize = { dx, dy -> onResize(dx, dy) }
@@ -361,6 +365,30 @@ class FloatingConfigMenu(
             button.isEnabled = enabled
             button.alpha = if (enabled) 1f else DISABLED_ALPHA
         }
+    }
+
+    /**
+     * Pins the menu's current animation, paints the tiny opaque marker the host tracks in captured
+     * frames, and returns the marker's centre in screen pixels. The marker lives in this window, so
+     * it leaves the screen together with the menu.
+     */
+    fun showPickerMarker(): IntArray {
+        root.animate().cancel()
+        root.alpha = 1f
+        root.scaleX = 1f
+        root.scaleY = 1f
+        pickerMarker.visibility = View.VISIBLE
+        val location = IntArray(2)
+        pickerMarker.getLocationOnScreen(location)
+        return intArrayOf(
+            location[0] + pickerMarker.width / 2,
+            location[1] + pickerMarker.height / 2,
+        )
+    }
+
+    /** Clears the marker before the menu is shown again. */
+    fun hidePickerMarker() {
+        pickerMarker.visibility = View.INVISIBLE
     }
 
     private companion object {

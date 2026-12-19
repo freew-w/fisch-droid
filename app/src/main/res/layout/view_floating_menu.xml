@@ -111,5 +111,18 @@
                 </FrameLayout>
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Opaque 2 dp marker the host tracks in captured frames while hiding the menu for a
+             picker; invisible outside that handshake. It sits last inside the card so it draws
+             above the card's content. -->
+        <View
+            android:id="@+id/floating_picker_marker"
+            android:layout_width="2dp"
+            android:layout_height="2dp"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="12dp"
+            android:importantForAccessibility="no"
+            android:visibility="invisible" />
     </com.google.android.material.card.MaterialCardView>
 </FrameLayout>
