@@ -24,21 +24,25 @@ The button is cached and re-reported on every frame, so the tap is throttled by 
 - Otherwise the state is `SEARCHING` and the frame centre is pressed for `CAST_DURATION_MS`
   (300 ms) at most once per `CAST_AFTER_MS` (300 ms).
 
-In the minigame the profile's `MinigameAnalyzer` + `BarController` drive `GestureSink.setHolding`
-at the frame centre:
+In the minigame the profile's `MinigameAnalyzer` + `RodPolicy` + `BarController` drive
+`GestureSink.setHolding` at the frame centre:
 
-- `GENERIC` targets the fish.
+- `GENERIC` targets the fish (`FishTarget`).
 - `RUINOUS_OAUTH` targets the fish with its own width-agnostic/contrast detector. The analyzer
-  holds the last fish/bar for up to 6 missed frames; if the slash still hides the fish, the
-  pipeline fixes the target at the bar's centre on the first fish-less frame and returns it until
-  the fish reappears, so a hidden marker does not release and let the bar drift (an error of 0
-  releases, so targeting the live bar centre would not hold).
+  holds the last fish/bar for up to 6 missed frames; if the slash still hides the fish,
+  `SlashHoldTarget` fixes the target at the bar's centre on the first fish-less frame and returns
+  it until the fish reappears, so a hidden marker does not release and let the bar drift (an error
+  of 0 releases, so targeting the live bar centre would not hold).
 - `PINION_ARIA` targets the lowest detected note (the analyzer reports notes in the lead band above
-  the track, or from the top of the frame in Resonance), falls back to the fish, and holds the
-  bar's current centre in Resonance when no note is visible.
+  the track, or from the top of the frame in Resonance), falls back to the fish, and `NoteFirstTarget`
+  holds the bar's current centre in Resonance when no note is visible.
+
+Each rod's target rule and hold state live in its `RodPolicy` (`control/RodPolicy.kt`), not in the
+pipeline: adding a rod is one `RodProfile` entry and one `Rod(detector, policy)` line in
+`Orchestrator`.
 
 `IDLE` (stopped or portrait frame) releases the hold and clears the HUD. Leaving the minigame
-resets detector, controller and shake cache and restarts the cast cadence, so a won/lost closing
+resets detectors, rod policies, controller and shake cache and restarts the cast cadence, so a won/lost closing
 screen does not swallow the next cast.
 
 ## The blocked region

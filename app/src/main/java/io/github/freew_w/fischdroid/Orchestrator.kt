@@ -8,6 +8,10 @@ import io.github.freew_w.fischdroid.config.Config
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
+import io.github.freew_w.fischdroid.control.FishTarget
+import io.github.freew_w.fischdroid.control.NoteFirstTarget
+import io.github.freew_w.fischdroid.control.Rod
+import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.CoinsDetector
 import io.github.freew_w.fischdroid.detection.MinigameDetector
 import io.github.freew_w.fischdroid.detection.PinionAriaDetector
@@ -33,10 +37,10 @@ object Orchestrator {
     ) {
         pipeline?.stop()
         pipeline = FishingPipeline(
-            minigameDetectors = mapOf(
-                RodProfile.GENERIC to MinigameDetector(),
-                RodProfile.PINION_ARIA to PinionAriaDetector(),
-                RodProfile.RUINOUS_OAUTH to RuinousOathDetector(),
+            rods = mapOf(
+                RodProfile.GENERIC to Rod(MinigameDetector(), FishTarget()),
+                RodProfile.PINION_ARIA to Rod(PinionAriaDetector(), NoteFirstTarget()),
+                RodProfile.RUINOUS_OAUTH to Rod(RuinousOathDetector(), SlashHoldTarget()),
             ),
             coinsDetector = CoinsDetector(),
             shakeDetector = ShakeDetector(),

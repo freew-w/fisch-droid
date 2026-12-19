@@ -6,6 +6,10 @@ import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.control.ControlTuning
+import io.github.freew_w.fischdroid.control.FishTarget
+import io.github.freew_w.fischdroid.control.NoteFirstTarget
+import io.github.freew_w.fischdroid.control.Rod
+import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
@@ -39,9 +43,10 @@ class FishingPipelineTest {
     private val gestures = FakeGestures()
     private val hud = FakeHud()
     private val pipeline = FishingPipeline(
-        minigameDetectors = mapOf(
-            RodProfile.GENERIC to UnusedMinigameDetector(),
-            RodProfile.PINION_ARIA to UnusedMinigameDetector(),
+        rods = mapOf(
+            RodProfile.GENERIC to Rod(UnusedMinigameDetector(), FishTarget()),
+            RodProfile.PINION_ARIA to Rod(UnusedMinigameDetector(), NoteFirstTarget()),
+            RodProfile.RUINOUS_OAUTH to Rod(UnusedMinigameDetector(), SlashHoldTarget()),
         ),
         coinsDetector = UnusedCoinsDetector(),
         shakeDetector = UnusedShakeDetector(),
@@ -197,7 +202,9 @@ class FishingPipelineTest {
     fun ruinousOathHoldsTheBarWhenTheSlashHidesTheFish() {
         val ruinousSettings = settings.copy(rodProfile = RodProfile.RUINOUS_OAUTH)
         val ruinous = FishingPipeline(
-            minigameDetectors = emptyMap(),
+            rods = mapOf(
+                RodProfile.RUINOUS_OAUTH to Rod(UnusedMinigameDetector(), SlashHoldTarget()),
+            ),
             coinsDetector = UnusedCoinsDetector(),
             shakeDetector = UnusedShakeDetector(),
             controller = BarController(),

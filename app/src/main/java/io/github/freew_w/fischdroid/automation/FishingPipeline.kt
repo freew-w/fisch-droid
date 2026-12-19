@@ -4,9 +4,9 @@ import android.graphics.Bitmap
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
+import io.github.freew_w.fischdroid.control.Rod
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
-import io.github.freew_w.fischdroid.detection.MinigameAnalyzer
 import io.github.freew_w.fischdroid.detection.MinigameObservation
 import io.github.freew_w.fischdroid.detection.ShakeAnalyzer
 import io.github.freew_w.fischdroid.detection.ShakeButton
@@ -18,11 +18,13 @@ import io.github.freew_w.fischdroid.detection.ShakeButton
  * to the outside world only through [GestureSink] and [DetectionHudSink]. Frame capture and
  * detection happen on the caller's worker thread; the sinks marshal to whatever thread they need.
  *
- * To add a new mode, add a [GameState] and a branch in [step]; detectors and gestures stay
- * unchanged. To test the decision logic without Android, call [step] with a [FrameObservation].
+ * To add a new mode, add a [GameState] and a branch in [step]; detectors, rod policies and
+ * gestures stay unchanged. To add a rod, add a [RodProfile] and one [Rod] entry in
+ * `Orchestrator`. To test the decision logic without Android, call [step] with a
+ * [FrameObservation].
  */
 class FishingPipeline(
-    private val minigameDetectors: Map<RodProfile, MinigameAnalyzer>,
+    private val rods: Map<RodProfile, Rod>,
     private val coinsDetector: CoinsAnalyzer,
     private val shakeDetector: ShakeAnalyzer,
     private val controller: BarController,
@@ -57,12 +59,6 @@ class FishingPipeline(
 
     @Volatile
     private var cachedShakeButton: ShakeButton? = null
-
-    /** Bar position to hold while Resonance has no note visible; null when not holding. */
-    private var resonanceHoldX: Float? = null
-
-    /** Bar position to hold while a slash hides the Ruinous Oath fish marker; null otherwise. */
-    private var ruinousHoldX: Float? = null
 
     val isRunning: Boolean
         get() = running
@@ -113,7 +109,8 @@ class FishingPipeline(
         val inMinigame = !coinsDetector.isVisible(bitmap, frameWidth, frameHeight)
         val observation = if (inMinigame) {
             cachedShakeButton = null
-            val observation = minigameDetectors[snapshot.rodProfile]
+            val observation = rods[snapshot.rodProfile]
+                ?.detector
                 ?.detect(bitmap, DetectionSpec(snapshot.track, snapshot.fishColor))
                 ?: MinigameObservation()
             FrameObservation(
@@ -194,10 +191,11 @@ class FishingPipeline(
     /** Drops everything tied to the phase that is ending: controller history and scan caches. */
     private fun resetTransientState() {
         controller.reset()
-        minigameDetectors.values.forEach { it.reset() }
+        rods.values.forEach {
+            it.detector.reset()
+            it.policy.reset()
+        }
         cachedShakeButton = null
-        resonanceHoldX = null
-        ruinousHoldX = null
         lastShakeScanMs = 0L
     }
 
@@ -218,7 +216,14 @@ class FishingPipeline(
             observation.resonance,
         )
 
-        val targetX = targetX(observation, snapshot)
+        val targetX = rods[snapshot.rodProfile]?.policy?.targetX(
+            MinigameObservation(
+                observation.fish,
+                observation.bar,
+                observation.notes,
+                observation.resonance,
+            )
+        )
         val bar = observation.bar
         val hold = if (targetX != null && bar != null) {
             lastInteractionMs = nowMs
@@ -234,52 +239,6 @@ class FishingPipeline(
         }
         gestures.setHolding(hold == true, observation.centerX, observation.centerY)
     }
-
-    /** The x the bar should chase for this rod profile. */
-    private fun targetX(observation: FrameObservation, snapshot: Settings): Float? =
-        when (snapshot.rodProfile) {
-            RodProfile.GENERIC -> observation.fish?.x?.toFloat()
-
-            // Ruinous Oath: a slash can hide the fish marker for several frames. Hold the bar's
-            // current position with a fixed target until the marker returns, instead of dropping
-            // the target and releasing (which lets the bar drift).
-            RodProfile.RUINOUS_OAUTH -> {
-                val fish = observation.fish?.x?.toFloat()
-                if (fish != null) {
-                    ruinousHoldX = null
-                    fish
-                } else {
-                    val bar = observation.bar
-                    if (bar != null && ruinousHoldX == null) {
-                        ruinousHoldX = bar.center.toFloat()
-                    }
-                    ruinousHoldX
-                }
-            }
-
-            // Pinion's Aria: catch notes first; in Resonance the fish follows the bar, so the fish
-            // marker is not a useful target. With no note visible, hold the bar where it is
-            // instead of drifting back to the middle of the track.
-            RodProfile.PINION_ARIA -> {
-                val note = observation.notes.maxByOrNull { it.y }
-                if (note != null) {
-                    resonanceHoldX = null
-                    note.x.toFloat()
-                } else if (observation.resonance) {
-                    // Keep a fixed target while no note is visible. Returning the bar's current
-                    // centre every frame would make the controller see zero error and release,
-                    // letting the bar drift; a fixed target makes it correct any drift.
-                    val bar = observation.bar
-                    if (bar != null && resonanceHoldX == null) {
-                        resonanceHoldX = bar.center.toFloat()
-                    }
-                    resonanceHoldX
-                } else {
-                    resonanceHoldX = null
-                    observation.fish?.x?.toFloat()
-                }
-            }
-        }
 
     private fun leaveMinigame(observation: FrameObservation, nowMs: Long) {
         resetTransientState()
