@@ -12,11 +12,12 @@ Root: `FischDroidApp`, `MainActivity`, `Orchestrator` (composition root).
 
 - `automation/` — `FishingPipeline` (state machine), `GameState`, `FrameObservation`, ports in
   `Ports.kt` (`GestureSink`, `DetectionHudSink`, `Clock`).
-- `detection/` — `MinigameDetector`, `PinionAriaDetector`, `RuinousOathDetector`, `CoinsDetector`, `ShakeDetector`,
+- `detection/` — `MinigameDetector`, `PinionAriaDetector`, `RuinousOathDetector`,
+  `BlackFairyDetector` (+ bar/Soul Judgement scanners), `CoinsDetector`, `ShakeDetector`,
   interfaces in `Analyzers.kt`, `DetectionSpec`, `TrackGeometry`, `Detections.kt`,
   `MinigameObservation`.
 - `control/` — `BarController` (PD loop), `ControlTuning`, `RodPolicy` (`Rod` = detector + target
-  rule, one per rod).
+  rule + optional quick tap, one per rod).
 - `config/` — `Config` (SharedPreferences), `Settings` (per-frame snapshot), `RodProfile`,
   `ConfigRegion`, `PixelRegion`.
 - `services/` — `ScreenCaptureService`, `TapService` (implements `GestureSink`, owns `OverlayHost`).
@@ -75,8 +76,9 @@ Use M3 components and theme attributes, not ad-hoc colors.
 - `ScreenCaptureService` has no frame dump; add temporary debug saving and remove it before
   committing. New frame fixtures go under `app/src/test/resources/`.
 - Host tests: `control/BarControllerTest`, `config/PixelRegionTest`,
-  `automation/FishingPipelineTest`, `detection/RuinousOathDetectorTest`,
-  `floating/MagnifierPlacementTest`; instrumented:
+  `automation/FishingPipelineTest`, `automation/BlackFairySequenceTest`,
+  `control/BlackFairyPolicyTest`, `detection/BlackFairyDetectorTest`,
+  `detection/RuinousOathDetectorTest`, `floating/MagnifierPlacementTest`; instrumented:
   `detection/PinionAriaDetectorInstrumentedTest`
   (synthetic bitmap, no asset files). `FishingPipelineTest` drives `step()` with fake
   analyzers/sinks and a deterministic clock, so no `Bitmap` is needed. Capture, overlay, gesture and

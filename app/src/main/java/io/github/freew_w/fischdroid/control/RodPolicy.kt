@@ -24,7 +24,16 @@ interface RodPolicy {
 
     /** Target x in frame pixels, or null to release the hold. */
     fun targetX(observation: MinigameObservation): Float?
+
+    /**
+     * A tap the rod needs in addition to bar steering on this frame, or null. Default policies
+     * only steer; a rod with a quick-time event overrides this and keeps [targetX] running.
+     */
+    fun tap(observation: MinigameObservation, nowMs: Long): RodTap? = null
 }
+
+/** One tap requested by a rod policy, independent of the bar hold. */
+data class RodTap(val x: Int, val y: Int, val durationMs: Long)
 
 /** Default rods: chase the fish marker. */
 class FishTarget : RodPolicy {

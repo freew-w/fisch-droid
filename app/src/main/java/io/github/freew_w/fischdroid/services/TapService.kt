@@ -92,6 +92,13 @@ class TapService : AccessibilityService(), GestureSink {
     /** Delayed hold start, kept addressable so a release in the meantime can cancel it. */
     private val pendingHold = Runnable { startHold() }
 
+    private data class PendingTap(val x: Int, val y: Int, val durationMs: Long)
+
+    /** A tap requested while a hold is active; dispatched once the hold is released. */
+    private var pendingTap: PendingTap? = null
+    private var tapInFlight = false
+    private var tapGesture: GestureDescription? = null
+
     /**
      * The injector only learns the touch point when it *processes* the gesture, not when
      * `dispatchGesture` returns. A continuation arriving before that is rejected, and the system
@@ -108,6 +115,11 @@ class TapService : AccessibilityService(), GestureSink {
             // injected, so the next DOWN has to stay away for the gap.
             val continuing = stroke?.willContinue() == true
             if (!continuing) lastReleaseMs = SystemClock.elapsedRealtime()
+
+            if (pendingTap != null) {
+                maybeStartPendingTap()
+                return
+            }
 
             if (holdRequested) {
                 // A continuing hold stroke leaves its pointer down; there is nothing to send until
@@ -130,9 +142,26 @@ class TapService : AccessibilityService(), GestureSink {
             // The touch is gone as far as the system is concerned, so the gap applies here too.
             lastReleaseMs = SystemClock.elapsedRealtime()
 
-            if (holdRequested) {
+            if (pendingTap != null) {
+                maybeStartPendingTap()
+                return
+            }
+            if (!tapInFlight && holdRequested) {
                 startHold()
             }
+        }
+    }
+
+    private val tapCallback = object : GestureResultCallback() {
+        override fun onCompleted(gestureDescription: GestureDescription?) {
+            if (gestureDescription !== tapGesture) return
+            finishTap()
+        }
+
+        override fun onCancelled(gestureDescription: GestureDescription?) {
+            if (gestureDescription !== tapGesture) return
+            Log.w(TAG, "tap gesture dropped")
+            finishTap()
         }
     }
 
@@ -207,6 +236,7 @@ class TapService : AccessibilityService(), GestureSink {
         overlayHost = null
         floatingConfigHost?.detach()
         floatingConfigHost = null
+        pendingTap = null
         resetHold()
         return super.onUnbind(intent)
     }
@@ -225,6 +255,7 @@ class TapService : AccessibilityService(), GestureSink {
     override fun press(x: Int, y: Int, durationMs: Long) {
         mainHandler.post {
             // The tap is a new gesture, so any tracked hold is no longer valid.
+            pendingTap = null
             resetHold()
 
             val tapPath = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
@@ -250,6 +281,50 @@ class TapService : AccessibilityService(), GestureSink {
         mainHandler.post { updateHolding(hold, x.toFloat(), y.toFloat()) }
     }
 
+    override fun tapWhileHolding(x: Int, y: Int, durationMs: Long) {
+        mainHandler.post {
+            if (tapInFlight || pendingTap != null) return@post
+            pendingTap = PendingTap(x, y, durationMs)
+            maybeStartPendingTap()
+        }
+    }
+
+    private fun maybeStartPendingTap() {
+        val tap = pendingTap ?: return
+        if (tapInFlight || gesture != null) return
+        if (stroke?.willContinue() == true) {
+            releaseHold()
+            return
+        }
+        pendingTap = null
+        dispatchTap(tap)
+    }
+
+    private fun dispatchTap(tap: PendingTap) {
+        val path = Path().apply { moveTo(tap.x.toFloat(), tap.y.toFloat()) }
+        val tapStroke = GestureDescription.StrokeDescription(path, 0L, tap.durationMs)
+        val nextGesture = GestureDescription.Builder().addStroke(tapStroke).build()
+        tapInFlight = true
+        tapGesture = nextGesture
+        if (!dispatchGesture(nextGesture, tapCallback, mainHandler)) {
+            Log.e(TAG, "tap: dispatchGesture was rejected by the system.")
+            tapGesture = null
+            tapInFlight = false
+            if (holdRequested) startHold()
+        }
+    }
+
+    private fun finishTap() {
+        tapGesture = null
+        tapInFlight = false
+        lastReleaseMs = SystemClock.elapsedRealtime()
+        if (pendingTap != null) {
+            maybeStartPendingTap()
+        } else if (holdRequested) {
+            startHold()
+        }
+    }
+
     private fun updateHolding(hold: Boolean, x: Float, y: Float) {
         if (hold == holdRequested) return
         holdRequested = hold
@@ -270,7 +345,7 @@ class TapService : AccessibilityService(), GestureSink {
 
     private fun startHold() {
         // Never press on top of a gesture the injector has not seen yet; the pending callback will.
-        if (gesture != null) return
+        if (gesture != null || tapInFlight || pendingTap != null) return
         // A delayed press that outlived the request (the pipeline released again in the meantime).
         if (!holdRequested) return
 

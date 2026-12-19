@@ -36,10 +36,16 @@ In the minigame the profile's `MinigameAnalyzer` + `RodPolicy` + `BarController`
 - `PINION_ARIA` targets the lowest detected note (the analyzer reports notes in the lead band above
   the track, or from the top of the frame in Resonance), falls back to the fish, and `NoteFirstTarget`
   holds the bar's current centre in Resonance when no note is visible.
+- `BLACK_FAIRY` uses its own detector: the fish is the teal sprite, the bar is the outlined dark
+  rectangle on the themed rod, and a Soul Judgement panel/knife/indicator may appear over the same
+  frame. Bar steering continues during the QTE; `BlackFairyPolicy.tap` adds one tap when the
+  sweeping strip is predicted to reach the knife centre. The panel and indicator are found from the
+  frame, with the panel geometry cached for one appearance.
 
-Each rod's target rule and hold state live in its `RodPolicy` (`control/RodPolicy.kt`), not in the
-pipeline: adding a rod is one `RodProfile` entry and one `Rod(detector, policy)` line in
-`Orchestrator`.
+Each rod's target rule, hold state and optional quick tap live in its `RodPolicy`
+(`control/RodPolicy.kt`), not in the pipeline: adding a rod is one `RodProfile` entry and one
+`Rod(detector, policy)` line in `Orchestrator`. The pipeline calls `targetX` for steering and
+`tap` separately, so a quick-time tap does not stop the controller.
 
 `IDLE` (stopped or portrait frame) releases the hold and clears the HUD. Leaving the minigame
 resets detectors, rod policies, controller and shake cache and restarts the cast cadence, so a won/lost closing

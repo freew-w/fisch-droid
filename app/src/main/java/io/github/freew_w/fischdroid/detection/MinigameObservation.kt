@@ -12,4 +12,5 @@ data class MinigameObservation(
     val bar: Bar? = null,
     val notes: List<Note> = emptyList(),
     val resonance: Boolean = false,
+    val soulJudgement: SoulJudgement? = null,
 )

@@ -18,6 +18,20 @@ data class Bar(val x1: Int, val x2: Int) {
 /** A falling note glyph's centre in frame pixels. */
 data class Note(val x: Int, val y: Int)
 
+/**
+ * A Soul Judgement quick-time event: the TAP panel, the knife-centre x its indicator must reach,
+ * and the moving indicator's x once it is tracked. [tolerancePx] is the half-width of the success
+ * window around [targetX], scaled by the detector to the frame size.
+ */
+data class SoulJudgement(
+    val targetX: Int,
+    val targetY: Int,
+    val tapX: Int,
+    val tapY: Int,
+    val tolerancePx: Int,
+    val indicatorX: Int? = null,
+)
+
 /** The detected "SHAKE" button: centre, ring radius and the detector's confidence score. */
 data class ShakeButton(
     val centerX: Int,

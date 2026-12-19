@@ -19,6 +19,7 @@ import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
 import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
+import io.github.freew_w.fischdroid.detection.SoulJudgement
 
 /**
  * Full-screen, non-touchable debug HUD that draws the latest detections.
@@ -142,6 +143,7 @@ class DetectionHud(
         var bar: Bar? = null
         var notes: List<Note> = emptyList()
         var resonance = false
+        var soulJudgement: SoulJudgement? = null
         var shake: ShakeButton? = null
         var shakeBlocked = false
 
@@ -150,6 +152,7 @@ class DetectionHud(
             bar = null
             notes = emptyList()
             resonance = false
+            soulJudgement = null
             shake = null
             shakeBlocked = false
         }
@@ -222,6 +225,22 @@ class DetectionHud(
                 canvas.drawCircle(x, y, noteRadius, notePaint)
             }
 
+            soulJudgement?.let { event ->
+                canvas.drawCircle(event.tapX.toFloat(), event.tapY.toFloat(), dp(18f), shakePaint)
+                val targetX = event.targetX.toFloat()
+                val targetY = event.targetY.toFloat()
+                canvas.drawLine(
+                    targetX,
+                    targetY - dp(28f),
+                    targetX,
+                    targetY + dp(28f),
+                    fishPaint,
+                )
+                event.indicatorX?.let {
+                    canvas.drawCircle(it.toFloat(), targetY, noteRadius, noteFillPaint)
+                }
+            }
+
             shake?.let {
                 val centerX = it.centerX.toFloat()
                 val y = it.centerY.toFloat()
@@ -241,6 +260,7 @@ class DetectionHud(
     private var lastBar: Bar? = null
     private var lastNotes: List<Note> = emptyList()
     private var lastResonance = false
+    private var lastSoulJudgement: SoulJudgement? = null
     private var lastShake: ShakeButton? = null
     private var lastShakeBlocked = false
     private var shakeVisible = false
@@ -270,6 +290,7 @@ class DetectionHud(
         lastBar = null
         lastNotes = emptyList()
         lastResonance = false
+        lastSoulJudgement = null
         lastShake = null
         shakeVisible = false
     }
@@ -283,6 +304,7 @@ class DetectionHud(
         lastBar = null
         lastNotes = emptyList()
         lastResonance = false
+        lastSoulJudgement = null
         lastShake = null
         shakeVisible = false
     }
@@ -293,20 +315,24 @@ class DetectionHud(
         bar: Bar?,
         notes: List<Note>,
         resonance: Boolean,
+        soulJudgement: SoulJudgement?,
     ) {
         if (fish == lastFish && bar == lastBar &&
-            notes == lastNotes && resonance == lastResonance
+            notes == lastNotes && resonance == lastResonance &&
+            soulJudgement == lastSoulJudgement
         ) return
         lastFish = fish
         lastBar = bar
         lastNotes = notes
         lastResonance = resonance
+        lastSoulJudgement = soulJudgement
         mainHandler.post {
             hudView?.let {
                 it.fish = fish
                 it.bar = bar
                 it.notes = notes
                 it.resonance = resonance
+                it.soulJudgement = soulJudgement
                 it.invalidate()
             }
         }
@@ -330,12 +356,13 @@ class DetectionHud(
     @Synchronized
     override fun clear() {
         if (lastFish == null && lastBar == null && lastNotes.isEmpty() &&
-            !lastResonance && !shakeVisible
+            !lastResonance && lastSoulJudgement == null && !shakeVisible
         ) return
         lastFish = null
         lastBar = null
         lastNotes = emptyList()
         lastResonance = false
+        lastSoulJudgement = null
         lastShake = null
         lastShakeBlocked = false
         shakeVisible = false

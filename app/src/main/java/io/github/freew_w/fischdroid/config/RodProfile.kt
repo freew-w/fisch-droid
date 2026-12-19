@@ -10,4 +10,5 @@ enum class RodProfile {
     GENERIC,
     PINION_ARIA,
     RUINOUS_OAUTH,
+    BLACK_FAIRY,
 }

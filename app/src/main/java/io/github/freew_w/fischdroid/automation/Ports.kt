@@ -5,6 +5,7 @@ import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
 import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
+import io.github.freew_w.fischdroid.detection.SoulJudgement
 
 /**
  * Ports used by [FishingPipeline]. The pipeline never reaches for `TapService`, an overlay
@@ -17,6 +18,12 @@ interface GestureSink {
     fun press(x: Int, y: Int, durationMs: Long)
 
     fun setHolding(hold: Boolean, x: Int, y: Int)
+
+    /**
+     * Taps without cancelling the desired hold state: the implementation interrupts an active
+     * hold for the tap and resumes holding afterwards if [setHolding] still requests it.
+     */
+    fun tapWhileHolding(x: Int, y: Int, durationMs: Long)
 }
 
 /** The pipeline's view of the debug overlay. Implementations decide which thread to draw on. */
@@ -26,6 +33,7 @@ interface DetectionHudSink {
         bar: Bar?,
         notes: List<Note> = emptyList(),
         resonance: Boolean = false,
+        soulJudgement: SoulJudgement? = null,
     )
 
     fun showShake(button: ShakeButton?, blocked: Boolean = false)

@@ -121,6 +121,7 @@ class FishingPipeline(
                 bar = observation.bar,
                 notes = observation.notes,
                 resonance = observation.resonance,
+                soulJudgement = observation.soulJudgement,
             )
         } else {
             if (now - lastShakeScanMs >= SHAKE_SCAN_INTERVAL_MS) {
@@ -214,16 +215,18 @@ class FishingPipeline(
             observation.bar,
             observation.notes,
             observation.resonance,
+            observation.soulJudgement,
         )
 
-        val targetX = rods[snapshot.rodProfile]?.policy?.targetX(
-            MinigameObservation(
-                observation.fish,
-                observation.bar,
-                observation.notes,
-                observation.resonance,
-            )
+        val policy = rods[snapshot.rodProfile]?.policy
+        val minigame = MinigameObservation(
+            observation.fish,
+            observation.bar,
+            observation.notes,
+            observation.resonance,
+            observation.soulJudgement,
         )
+        val targetX = policy?.targetX(minigame)
         val bar = observation.bar
         val hold = if (targetX != null && bar != null) {
             lastInteractionMs = nowMs
@@ -238,6 +241,9 @@ class FishingPipeline(
             null
         }
         gestures.setHolding(hold == true, observation.centerX, observation.centerY)
+        policy?.tap(minigame, nowMs)?.let {
+            gestures.tapWhileHolding(it.x, it.y, it.durationMs)
+        }
     }
 
     private fun leaveMinigame(observation: FrameObservation, nowMs: Long) {

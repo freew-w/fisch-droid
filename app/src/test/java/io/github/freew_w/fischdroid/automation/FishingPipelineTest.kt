@@ -5,6 +5,7 @@ import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
+import io.github.freew_w.fischdroid.control.BlackFairyPolicy
 import io.github.freew_w.fischdroid.control.ControlTuning
 import io.github.freew_w.fischdroid.control.FishTarget
 import io.github.freew_w.fischdroid.control.NoteFirstTarget
@@ -19,6 +20,7 @@ import io.github.freew_w.fischdroid.detection.MinigameObservation
 import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeAnalyzer
 import io.github.freew_w.fischdroid.detection.ShakeButton
+import io.github.freew_w.fischdroid.detection.SoulJudgement
 import io.github.freew_w.fischdroid.detection.TrackGeometry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -233,6 +235,53 @@ class FishingPipelineTest {
     }
 
     @Test
+    fun blackFairyTapsDuringTheMinigameWithoutStoppingBarControl() {
+        val blackFairySettings = settings.copy(rodProfile = RodProfile.BLACK_FAIRY)
+        val blackFairy = FishingPipeline(
+            rods = mapOf(
+                RodProfile.BLACK_FAIRY to Rod(UnusedMinigameDetector(), BlackFairyPolicy()),
+            ),
+            coinsDetector = UnusedCoinsDetector(),
+            shakeDetector = UnusedShakeDetector(),
+            controller = BarController(),
+            gestures = gestures,
+            hud = hud,
+            settings = { blackFairySettings },
+            clock = { 0L },
+        )
+        blackFairy.start()
+
+        fun qteFrame(indicator: Int) = FrameObservation(
+            inMinigame = true,
+            frameWidth = FRAME_WIDTH,
+            frameHeight = FRAME_HEIGHT,
+            fish = Fish(700),
+            bar = Bar(100, 180),
+            soulJudgement = SoulJudgement(
+                targetX = 800,
+                targetY = 400,
+                tapX = 805,
+                tapY = 190,
+                tolerancePx = 20,
+                indicatorX = indicator,
+            ),
+        )
+
+        blackFairy.step(qteFrame(700), blackFairySettings, 2_000L)
+        blackFairy.step(qteFrame(750), blackFairySettings, 2_033L)
+        blackFairy.step(qteFrame(790), blackFairySettings, 2_066L)
+
+        assertEquals(1, gestures.holdingTaps.size)
+        assertEquals(Triple(805, 190, 40L), gestures.holdingTaps.single())
+        assertEquals(
+            "the controller still requests the hold on the tap frame",
+            true,
+            gestures.holds.last(),
+        )
+        assertEquals(790, hud.soulJudgement?.indicatorX)
+    }
+
+    @Test
     fun pinionProfileChasesTheLowestNote() {
         val pinion = settings.copy(rodProfile = RodProfile.PINION_ARIA)
         // The bar sits between the lower note (left) and the fish (right). Only a note target
@@ -442,6 +491,7 @@ class FishingPipelineTest {
         val presses = mutableListOf<Triple<Int, Int, Long>>()
         val holds = mutableListOf<Boolean>()
         val holdPoints = mutableListOf<Pair<Int, Int>>()
+        val holdingTaps = mutableListOf<Triple<Int, Int, Long>>()
 
         override fun press(x: Int, y: Int, durationMs: Long) {
             presses += Triple(x, y, durationMs)
@@ -451,6 +501,10 @@ class FishingPipelineTest {
             holds += hold
             holdPoints += Pair(x, y)
         }
+
+        override fun tapWhileHolding(x: Int, y: Int, durationMs: Long) {
+            holdingTaps += Triple(x, y, durationMs)
+        }
     }
 
     private class FakeHud : DetectionHudSink {
@@ -458,6 +512,7 @@ class FishingPipelineTest {
         var bar: Bar? = null
         var notes: List<Note> = emptyList()
         var resonance = false
+        var soulJudgement: SoulJudgement? = null
         var shake: ShakeButton? = null
         var shakeBlocked = false
         var clearCount = 0
@@ -467,11 +522,13 @@ class FishingPipelineTest {
             bar: Bar?,
             notes: List<Note>,
             resonance: Boolean,
+            soulJudgement: SoulJudgement?,
         ) {
             this.fish = fish
             this.bar = bar
             this.notes = notes
             this.resonance = resonance
+            this.soulJudgement = soulJudgement
         }
 
         override fun showShake(button: ShakeButton?, blocked: Boolean) {
@@ -485,6 +542,7 @@ class FishingPipelineTest {
             bar = null
             notes = emptyList()
             resonance = false
+            soulJudgement = null
             shake = null
             shakeBlocked = false
         }

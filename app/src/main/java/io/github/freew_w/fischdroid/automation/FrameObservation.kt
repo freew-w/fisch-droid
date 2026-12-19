@@ -4,6 +4,7 @@ import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
 import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
+import io.github.freew_w.fischdroid.detection.SoulJudgement
 
 /**
  * An already-classified frame. [FishingPipeline.processFrame] builds one from the detectors;
@@ -21,6 +22,7 @@ data class FrameObservation(
     val notes: List<Note> = emptyList(),
     val resonance: Boolean = false,
     val shakeButton: ShakeButton? = null,
+    val soulJudgement: SoulJudgement? = null,
 ) {
     /** The cast press and minigame hold point: the frame centre, never on a game control. */
     val centerX: Int

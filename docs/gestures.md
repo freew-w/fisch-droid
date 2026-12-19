@@ -31,6 +31,13 @@ A fresh stroke starts its path on the hold point, because path start is where `A
 `setHolding`/`press` come from the worker thread, so requests and hold state marshal to the main
 thread; `press` is the finite-tap API for shakes and casts.
 
+`TapService.tapWhileHolding` is the separate quick-time tap API: a tap is queued until any active
+hold gesture has been released, dispatched as its own gesture, and the hold is started again only
+after the tap finishes if `setHolding` still requests it. While a tap is pending or in flight,
+`startHold` is gated so no hold and tap gesture can overlap. The tap finishes with its own
+`ACTION_UP`, so the usual release gap applies before the hold resumes. This is the accepted short
+interruption of bar control during a QTE; the controller itself keeps running.
+
 Do not send a zero-motion continuation to keep a hold alive: a continuation that produces no
 MotionEvent is reported as cancelled. The earlier 20 ms continuation loop worked around that by
 moving 1 px on every segment, which also made the game's camera shake and left it offset by 1 px
