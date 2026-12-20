@@ -267,6 +267,7 @@ class ScreenCaptureService : Service() {
 
     private fun releaseSession() {
         setActive(false)
+        Orchestrator.stop()
         cancelFrameRequest()
         val current = session ?: return
         session = null

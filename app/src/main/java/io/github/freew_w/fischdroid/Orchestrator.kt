@@ -67,6 +67,11 @@ object Orchestrator {
     val isRunning: Boolean
         get() = pipeline?.isRunning == true
 
+    /** Stops automation, releasing any held gesture; no-op until [attach] runs. */
+    fun stop() {
+        pipeline?.stop()
+    }
+
     /** Toggles automation and returns the new running state. */
     fun toggle(): Boolean {
         val current = pipeline ?: return false

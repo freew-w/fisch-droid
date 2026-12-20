@@ -29,6 +29,7 @@ import io.github.freew_w.fischdroid.config.PixelRegion
 class FloatingConfigHost(
     private val service: AccessibilityService,
     private val isCaptureActive: () -> Boolean,
+    private val onStopCapture: () -> Unit,
 ) {
 
     private val themedContext: Context =
@@ -321,6 +322,7 @@ class FloatingConfigHost(
         onPickRegion = { region -> openRegionPicker(region) },
         onToggleRegionHighlight = { region, show -> setRegionHighlight(region, show) },
         onPickColor = ::openPointPicker,
+        onStopCapture = onStopCapture,
         onRequestImeFocus = imeFocus::take,
         onReleaseImeFocus = imeFocus::release,
     ).also { menu = it }

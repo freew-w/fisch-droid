@@ -131,4 +131,15 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/floating_stop_capture"
+        style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="@dimen/space_xl"
+        android:text="@string/stop_screen_capture"
+        app:icon="@drawable/ic_stop"
+        app:iconGravity="textStart" />
 </LinearLayout>

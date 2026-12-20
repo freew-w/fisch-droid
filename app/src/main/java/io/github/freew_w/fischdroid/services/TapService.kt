@@ -196,6 +196,7 @@ class TapService : AccessibilityService(), GestureSink {
         floatingConfigHost = FloatingConfigHost(
             service = this,
             isCaptureActive = { ScreenCaptureService.isActive },
+            onStopCapture = { startService(ScreenCaptureService.stopIntent(this)) },
         ).also { it.attach() }
     }
 

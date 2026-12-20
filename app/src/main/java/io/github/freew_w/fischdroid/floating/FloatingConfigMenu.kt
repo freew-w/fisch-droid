@@ -43,6 +43,7 @@ class FloatingConfigMenu(
     private val onPickRegion: (ConfigRegion) -> Unit,
     private val onToggleRegionHighlight: (ConfigRegion, Boolean) -> Unit,
     private val onPickColor: () -> Unit,
+    private val onStopCapture: () -> Unit,
     private val onRequestImeFocus: (View) -> Unit,
     private val onReleaseImeFocus: () -> Unit,
 ) {
@@ -119,6 +120,11 @@ class FloatingConfigMenu(
         colorPick.setOnClickListener {
             onReleaseImeFocus()
             onPickColor()
+        }
+
+        root.findViewById<View>(R.id.floating_stop_capture).setOnClickListener {
+            onReleaseImeFocus()
+            onStopCapture()
         }
 
         overlaySwitch.isChecked = Config.showDetectionOverlay
