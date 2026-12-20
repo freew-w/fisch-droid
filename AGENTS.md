@@ -13,8 +13,8 @@ Root: `FischDroidApp`, `MainActivity`, `Orchestrator` (composition root).
 - `automation/` — `FishingPipeline` (state machine), `GameState`, `FrameObservation`, ports in
   `Ports.kt` (`GestureSink`, `DetectionHudSink`, `Clock`).
 - `detection/` — `MinigameDetector`, `PinionAriaDetector`, `RuinousOathDetector`, `CoinsDetector`, `ShakeDetector`,
-  interfaces in `Analyzers.kt`, `DetectionSpec`, `TrackGeometry`, `Detections.kt`,
-  `MinigameObservation`.
+  interfaces in `Analyzers.kt`, `FramePixels` (packed RGBA capture buffer, `0xAABBGGRR` words),
+  `DetectionSpec`, `TrackGeometry`, `Detections.kt`, `MinigameObservation`.
 - `control/` — `BarController` (PD loop), `ControlTuning`, `RodPolicy` (`Rod` = detector + target
   rule, one per rod).
 - `config/` — `Config` (SharedPreferences), `Settings` (per-frame snapshot), `RodProfile`,
@@ -59,8 +59,9 @@ Use M3 components and theme attributes, not ad-hoc colors.
 - `ScreenCaptureService.isActive` (companion flag + listener registry) is set on session creation and
   cleared in `releaseSession`; `MainActivity.renderStatus` mirrors it plus the accessibility gate in
   `card_hero`, and `renderCaptureButton` shows one stateful "Start capture"/"Stop capture" button.
-  `ScreenCaptureService` feeds frames to `Orchestrator.processFrame(bitmap, frameWidth, frameHeight)`
-  from its worker coroutine; detectors may run there, while `DetectionHud` and `TapService` marshal
+  `ScreenCaptureService` bulk-copies the `ImageReader` plane into a reusable `FramePixels` buffer and
+  feeds it to `Orchestrator.processFrame(frame)` from its worker coroutine; detectors read their ROIs
+  straight from that array and may run there, while `DetectionHud` and `TapService` marshal
   their own work to the main thread. `CaptureSession` is the single source of truth for active
   capture resources; preserve its null-field/re-entrancy handling when editing start, reconfigure,
   or release.
@@ -76,11 +77,17 @@ Use M3 components and theme attributes, not ad-hoc colors.
   committing. New frame fixtures go under `app/src/test/resources/`.
 - Host tests: `control/BarControllerTest`, `config/PixelRegionTest`,
   `automation/FishingPipelineTest`, `detection/RuinousOathDetectorTest`,
-  `floating/MagnifierPlacementTest`; instrumented:
+  `detection/FramePixelsTest`, `floating/MagnifierPlacementTest`; instrumented:
   `detection/PinionAriaDetectorInstrumentedTest`
   (synthetic bitmap, no asset files). `FishingPipelineTest` drives `step()` with fake
   analyzers/sinks and a deterministic clock, so no `Bitmap` is needed. Capture, overlay, gesture and
   floating-menu behavior need a device.
+- `tools/eval/` generates auto-labelled reference frames from `references/` (Python, gitignored
+  output under `tools/eval/out/`); `detection/DetectorReplayEvalTest` replays them through the real
+  detectors and is skipped when the dataset is absent. `tools/bench/` is the on-device per-stage
+  timing harness (`run_bench.sh <adb-serial>`). Workflow and how to add a rod detector:
+  `docs/tools.md`. Never commit `references/`, full-screen captures, `tools/eval/out/` or
+  `tools/bench/frames|out/`.
 
 ## Before you write
 
