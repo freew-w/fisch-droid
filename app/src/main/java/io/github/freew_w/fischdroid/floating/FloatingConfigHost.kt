@@ -40,11 +40,9 @@ class FloatingConfigHost(
     private val shadowPad = service.resources.getDimensionPixelSize(R.dimen.floating_shadow_pad)
     private val buttonWindowSize =
         service.resources.getDimensionPixelSize(R.dimen.floating_button_size) + 2 * shadowPad
-    private val minMenuWidth =
-        service.resources.getDimensionPixelSize(R.dimen.floating_menu_min_width) + 2 * shadowPad
-    private val minMenuHeight =
-        service.resources.getDimensionPixelSize(R.dimen.floating_menu_min_height) + 2 * shadowPad
     private val edgeMargin = service.resources.getDimensionPixelSize(R.dimen.space_xl)
+
+    private val menuSizing = MenuSizing(service, themedContext)
 
     private val button = FloatingConfigButton(
         context = themedContext,
@@ -106,10 +104,41 @@ class FloatingConfigHost(
     }
 
     private fun refreshScreen() {
-        if (!screen.refresh()) return
+        val displayChanged = screen.refresh()
+        val scaleRatio = menuSizing.updateForScreen(screen.height)
+        if (scaleRatio != 1f) rebuildMenuForScale(scaleRatio)
+        if (!displayChanged) return
         fitWindowsToScreen()
         // A frozen frame and its selection belong to the old orientation.
         if (isPicking()) closePickers()
+    }
+
+    /**
+     * Rebuilds the menu at the new scale so its text, controls and spacing shrink together, and
+     * keeps the current window size proportional so a user-resized menu stays the same size
+     * relative to the screen.
+     */
+    private fun rebuildMenuForScale(ratio: Float) {
+        val existing = menu ?: return
+        val wasAttached = menuAttached
+        val highlights = ConfigRegion.entries.associateWith { existing.isHighlightShown(it) }
+        imeFocus.release()
+        if (wasAttached) removeMenuWindow()
+        menu = null
+        val rebuilt = ensureMenu()
+        rebuilt.setPickingEnabled(captureActive)
+        highlights.forEach { (region, shown) -> rebuilt.setHighlightShown(region, shown) }
+        if (menuWidth > 0 && menuHeight > 0) {
+            menuWidth = screen.fitWidth((menuWidth * ratio).toInt(), menuSizing.minWidth)
+            menuHeight = screen.fitHeight((menuHeight * ratio).toInt(), menuSizing.minHeight)
+            menuX = screen.clampX(menuX, menuWidth)
+            menuY = screen.clampY(menuY, menuHeight)
+        }
+        if (wasAttached) {
+            runCatching { windowManager.addView(rebuilt.root, menuParams()) }
+            menuAttached = true
+            syncHighlights()
+        }
     }
 
     /** Pulls the button and menu (and shrinks the menu) back inside the current screen. */
@@ -119,8 +148,8 @@ class FloatingConfigHost(
         updateButtonLayout()
 
         if (menuWidth > 0 && menuHeight > 0) {
-            menuWidth = screen.fitWidth(menuWidth, minMenuWidth)
-            menuHeight = screen.fitHeight(menuHeight, minMenuHeight)
+            menuWidth = screen.fitWidth(menuWidth, menuSizing.minWidth)
+            menuHeight = screen.fitHeight(menuHeight, menuSizing.minHeight)
         }
         menuX = screen.clampX(menuX, menuWidth)
         menuY = screen.clampY(menuY, menuHeight)
@@ -225,12 +254,8 @@ class FloatingConfigHost(
 
         if (menuWidth == 0 || menuHeight == 0) {
             // First open; later opens keep whatever size the user resized to.
-            menuWidth = service.resources.getDimensionPixelSize(R.dimen.floating_menu_width) +
-                2 * shadowPad
-            menuHeight = service.resources.getDimensionPixelSize(R.dimen.floating_menu_height) +
-                2 * shadowPad
-            menuWidth = screen.fitWidth(menuWidth, minMenuWidth)
-            menuHeight = screen.fitHeight(menuHeight, minMenuHeight)
+            menuWidth = screen.fitWidth(menuSizing.defaultWidth, menuSizing.minWidth)
+            menuHeight = screen.fitHeight(menuSizing.defaultHeight, menuSizing.minHeight)
         }
 
         // Grow out of the button's corner, like a FAB expanding into a sheet.
@@ -242,8 +267,10 @@ class FloatingConfigHost(
         menuAttached = true
 
         menu.root.apply {
-            pivotX = (buttonX - menuX - shadowPad).toFloat().coerceIn(0f, menuWidth.toFloat())
-            pivotY = (buttonY - menuY - shadowPad).toFloat().coerceIn(0f, menuHeight.toFloat())
+            pivotX = (buttonX - menuX - menuSizing.shadowPad).toFloat()
+                .coerceIn(0f, menuWidth.toFloat())
+            pivotY = (buttonY - menuY - menuSizing.shadowPad).toFloat()
+                .coerceIn(0f, menuHeight.toFloat())
             scaleX = 0.85f
             scaleY = 0.85f
             alpha = 0f
@@ -285,7 +312,7 @@ class FloatingConfigHost(
     }
 
     private fun ensureMenu(): FloatingConfigMenu = menu ?: FloatingConfigMenu(
-        context = themedContext,
+        context = menuSizing.context,
         onCollapse = ::collapse,
         onResize = ::resizeMenu,
         onDrag = ::moveMenu,
@@ -326,8 +353,8 @@ class FloatingConfigHost(
         resizeCarryX -= stepX
         resizeCarryY -= stepY
 
-        menuWidth = screen.fitWidthAt(menuX, menuWidth + stepX, minMenuWidth)
-        menuHeight = screen.fitHeightAt(menuY, menuHeight + stepY, minMenuHeight)
+        menuWidth = screen.fitWidthAt(menuX, menuWidth + stepX, menuSizing.minWidth)
+        menuHeight = screen.fitHeightAt(menuY, menuHeight + stepY, menuSizing.minHeight)
         updateMenuLayout()
     }
 
@@ -495,12 +522,9 @@ class FloatingConfigHost(
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            // Lets the soft keyboard attach to the Kp/Kd fields inside a floating window.
-            if (focusable) {
-                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-            } else {
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            }
+            // FLAG_ALT_FOCUSABLE_IM must stay clear: on a focusable window it inverts
+            // FLAG_NOT_FOCUSABLE for IME purposes and blocks the soft keyboard.
+            (if (focusable) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         return WindowManager.LayoutParams(
             width,
             height,

@@ -75,8 +75,11 @@ class MenuImeFocus(
         if (!isMenuAttached()) return
         val params = root.layoutParams as? WindowManager.LayoutParams ?: return
         if (focusable) {
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            // FLAG_ALT_FOCUSABLE_IM inverts FLAG_NOT_FOCUSABLE for IME purposes: on a focusable
+            // window it makes the window ineligible as an IME target and the keyboard never shows.
+            params.flags = params.flags and
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
+                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()
         } else {
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
             params.flags = params.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()
