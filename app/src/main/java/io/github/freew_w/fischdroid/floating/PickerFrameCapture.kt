@@ -19,7 +19,8 @@ import kotlin.math.abs
  * for a captured frame where the marker is gone. Both steps observe the captured stream itself, so
  * they follow the compositor rather than racing it. If the marker cannot be confirmed (for example
  * a display whose capture is offset from window coordinates), the old timed path is used instead so
- * picking still works.
+ * picking still works. Frame requests time out, and a static screen that stops producing
+ * MediaProjection frames falls back to an accessibility screenshot.
  *
  * The caller owns the menu window, the marker view and the picker overlays; this class only walks
  * the frame handshake and reports a clean frame or asks the caller to restore the menu.
@@ -33,6 +34,7 @@ class PickerFrameCapture(
     private val hideMenu: () -> Unit,
     private val restoreMenu: () -> Unit,
     private val refreshScreen: () -> Unit,
+    private val screenshot: ((Bitmap?) -> Unit) -> Unit,
     private val onNoCapture: () -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -75,15 +77,16 @@ class PickerFrameCapture(
             restoreMenu()
             return
         }
-        ScreenCaptureService.requestFrame { frame ->
+        requestMediaFrame(MARKER_FRAME_TIMEOUT_MS) { frame ->
             if (!isActive(requestToken)) {
                 frame?.recycle()
-                return@requestFrame
+                return@requestMediaFrame
             }
             if (frame == null) {
-                onNoCapture()
-                restoreMenu()
-                return@requestFrame
+                // A static screen stops producing MediaProjection frames; do not wait forever.
+                if (expectMarker) awaitTimedFrame(requestToken, onFrame)
+                else fallbackScreenshotOrFail(requestToken, onFrame)
+                return@requestMediaFrame
             }
             if (hasMarker(frame) == expectMarker) {
                 if (expectMarker) {
@@ -92,7 +95,7 @@ class PickerFrameCapture(
                 } else {
                     deliver(requestToken, frame, onFrame)
                 }
-                return@requestFrame
+                return@requestMediaFrame
             }
             frame.recycle()
             if (attemptsLeft > 1) {
@@ -105,6 +108,26 @@ class PickerFrameCapture(
                 // The marker is still there, so the menu window did not leave the display.
                 restoreMenu()
             }
+        }
+    }
+
+    /** Arms a frame request that reports null when no new frame arrives within [timeoutMs]. */
+    private fun requestMediaFrame(timeoutMs: Long, onResult: (Bitmap?) -> Unit) {
+        var done = false
+        val timeout = Runnable {
+            if (done) return@Runnable
+            done = true
+            onResult(null)
+        }
+        handler.postDelayed(timeout, timeoutMs)
+        ScreenCaptureService.requestFrame { frame ->
+            if (done) {
+                frame?.recycle()
+                return@requestFrame
+            }
+            done = true
+            handler.removeCallbacks(timeout)
+            onResult(frame)
         }
     }
 
@@ -134,19 +157,33 @@ class PickerFrameCapture(
         val settle = if (hadImeFocus) IME_SETTLE_MS else CHROME_SETTLE_MS
         handler.postDelayed({
             if (!isActive(requestToken)) return@postDelayed
-            ScreenCaptureService.requestFrame { frame ->
+            requestMediaFrame(TIMED_FRAME_TIMEOUT_MS) { frame ->
                 if (!isActive(requestToken)) {
                     frame?.recycle()
-                    return@requestFrame
+                    return@requestMediaFrame
                 }
                 if (frame == null) {
-                    onNoCapture()
-                    restoreMenu()
-                    return@requestFrame
+                    fallbackScreenshotOrFail(requestToken, onFrame)
+                    return@requestMediaFrame
                 }
                 deliver(requestToken, frame, onFrame)
             }
         }, settle)
+    }
+
+    /** Uses an accessibility screenshot when the capture stream has no new frames to give. */
+    private fun fallbackScreenshotOrFail(requestToken: Int, onFrame: (Bitmap) -> Unit) {
+        screenshot { shot ->
+            when {
+                !isActive(requestToken) -> shot?.recycle()
+                shot == null -> {
+                    onNoCapture()
+                    restoreMenu()
+                }
+
+                else -> deliver(requestToken, shot, onFrame)
+            }
+        }
     }
 
     /** Hands a clean frame to the picker unless the display changed while it was captured. */
@@ -175,6 +212,8 @@ class PickerFrameCapture(
     private companion object {
         const val IME_SETTLE_MS = 400L
         const val CHROME_SETTLE_MS = 100L
+        const val MARKER_FRAME_TIMEOUT_MS = 400L
+        const val TIMED_FRAME_TIMEOUT_MS = 400L
         /** Frames to wait for the picker marker handshake to confirm the menu's presence. */
         const val MARKER_ATTEMPTS = 10
         /** Per-channel slack when matching the marker through the capture's color pipeline. */

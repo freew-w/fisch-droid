@@ -85,6 +85,7 @@ class FloatingConfigHost(
         hideMenu = ::hideMenuForPicker,
         restoreMenu = ::closePickers,
         refreshScreen = ::refreshScreen,
+        screenshot = { callback -> captureScreen(service, callback) },
         onNoCapture = { toast(R.string.floating_pick_needs_capture) },
     )
 
@@ -111,6 +112,7 @@ class FloatingConfigHost(
         fitWindowsToScreen()
         // A frozen frame and its selection belong to the old orientation.
         if (isPicking()) closePickers()
+        syncHighlights()
     }
 
     /**

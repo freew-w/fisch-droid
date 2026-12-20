@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +18,7 @@ import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.Fish
 import io.github.freew_w.fischdroid.detection.Note
 import io.github.freew_w.fischdroid.detection.ShakeButton
+import io.github.freew_w.fischdroid.ui.fullDisplayOverlayParams
 
 /**
  * Full-screen, non-touchable debug HUD that draws the latest detections.
@@ -254,17 +254,7 @@ class DetectionHud(
             isFocusable = false
         }
 
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        )
-
-        windowManager.addView(view, params)
+        windowManager.addView(view, overlayParams())
         hudView = view
         lastFish = null
         lastBar = null
@@ -273,6 +263,22 @@ class DetectionHud(
         lastShake = null
         shakeVisible = false
     }
+
+    /** Re-fits the full-display window after a rotation or display size change. */
+    @Synchronized
+    fun onDisplayChanged() {
+        val view = hudView ?: return
+        runCatching { windowManager.updateViewLayout(view, overlayParams()) }
+    }
+
+    private fun overlayParams(): WindowManager.LayoutParams =
+        fullDisplayOverlayParams(
+            service,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        )
 
     @Synchronized
     fun hide() {

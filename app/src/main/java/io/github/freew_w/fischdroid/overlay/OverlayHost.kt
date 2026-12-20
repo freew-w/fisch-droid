@@ -56,6 +56,11 @@ class OverlayHost(
         if (shown && controlsVisible) controls.updateLabel()
     }
 
+    /** Re-fits full-display overlays after a rotation or display size change. */
+    fun onConfigurationChanged() {
+        detectionHud.onDisplayChanged()
+    }
+
     private fun syncHud() {
         if (shown && hudVisible()) detectionHud.show() else detectionHud.hide()
     }

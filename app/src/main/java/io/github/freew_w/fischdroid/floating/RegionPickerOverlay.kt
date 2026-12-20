@@ -2,14 +2,13 @@ package io.github.freew_w.fischdroid.floating
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import com.google.android.material.button.MaterialButton
 import io.github.freew_w.fischdroid.R
+import io.github.freew_w.fischdroid.ui.fullDisplayOverlayParams
 
 /**
  * Region picker: freezes the current frame, lets the user drag a rectangle with draggable corner
@@ -75,20 +74,13 @@ class RegionPickerOverlay(
     fun show() {
         if (shown) return
         shown = true
-        val params = WindowManager.LayoutParams(
-            screenBounds.width(),
-            screenBounds.height(),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        val params = fullDisplayOverlayParams(
+            context,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = screenBounds.left
-            y = screenBounds.top
-        }
+        )
         runCatching { windowManager.addView(root, params) }
     }
 

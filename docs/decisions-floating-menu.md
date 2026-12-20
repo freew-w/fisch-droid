@@ -35,6 +35,30 @@ window took focus (so the gesture bar appeared) but the keyboard was refused. Th
 now clears both flags; the non-focusable state keeps `FLAG_NOT_FOCUSABLE` and leaves
 `FLAG_ALT_FOCUSABLE_IM` clear.
 
+### D5 — Region highlights use explicit full-display bounds
+
+The highlight window used `MATCH_PARENT`; WindowManager fits that to the safe area, so on the
+Redmi 13C's landscape cutout the window frame started at `[68,0]` and the rectangle appeared ~68px
+to the right of the picked region. Adding `FLAG_LAYOUT_NO_LIMITS` alone did not change the frame.
+The picker windows avoid this by giving the window explicit full-display bounds (`frame=[0,0]`
+confirmed in `dumpsys window`). The highlight, both pickers and the detection HUD now share
+`ui/FullDisplayOverlay.kt`'s `fullDisplayOverlayParams`, which computes the maximum display bounds,
+sizes/positions the window to them and updates them when the display changes. The HUD had the same
+`MATCH_PARENT` bug; `OverlayHost.onConfigurationChanged` re-fits it after rotation. WayDroid has no
+cutout, which is why the shift never showed there. The rule for future overlays is in
+`docs/gestures.md` and `AGENTS.md`.
+
+### D6 — Picker frames time out instead of waiting forever
+
+MediaProjection only delivers frames when the display content changes; a static screen (for
+example the portrait home screen) produces none, leaving the marker handshake and the timed copy
+waiting indefinitely with the marker stuck on screen. Each picker frame request now has a 400ms
+timeout. A marker wait that times out goes straight to the timed copy; a timed copy that still
+gets no MediaProjection frame falls back to `AccessibilityService.takeScreenshot()` (API 30+,
+`canTakeScreenshot` capability), which snapshots the display regardless of screen updates. If
+neither source supplies a frame the picker reports the existing no-capture message and restores
+the menu.
+
 ## Open
 
 - None.

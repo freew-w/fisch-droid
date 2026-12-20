@@ -57,6 +57,19 @@ blocked flag) and posts view mutations to the main thread; `FloatingControls` ta
 `isRunning`/`onToggle` callbacks. Both use `TYPE_ACCESSIBILITY_OVERLAY`; there is no
 `SYSTEM_ALERT_WINDOW` permission.
 
+Every full-display overlay that draws in capture or screen coordinates (`DetectionHud`,
+`RegionHighlight`, `RegionPickerOverlay`, `PointPickerOverlay`) builds its window params through
+`ui/FullDisplayOverlay.kt`'s `fullDisplayOverlayParams`: the window is sized and positioned
+explicitly to `WindowMetricsCalculator.computeMaximumWindowMetrics` bounds at top-start, with
+`FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS`. Never use `MATCH_PARENT` for one of these windows:
+WindowManager fits it to the safe area, so on a phone with a display cutout (Redmi 13C: 68 px on
+the left in landscape) the window frame starts at the cutout edge (`dumpsys window` showed
+`frame=[68,0][1600,720]`) and every rectangle, detection marker or frozen frame is shifted right by
+the cutout width. WayDroid has no cutout, so the bug did not show there. `DetectionHud` re-fits in
+`OverlayHost.onConfigurationChanged()` (called from `TapService`); `RegionHighlight` re-fits in
+`show()` through `FloatingConfigHost`'s `syncHighlights()` after a display change; the pickers are
+recreated after rotation. New overlays that map capture coordinates must use the helper.
+
 `DetectionHud`'s visibility follows the "Detection overlay" switch in the floating configuration
 menu (`FloatingConfigMenu`/`FloatingConfigHost`): it is stored as `Config.showDetectionOverlay`
 (deliberately not in `Settings`, since the pipeline never reads it), read through `OverlayHost`'s

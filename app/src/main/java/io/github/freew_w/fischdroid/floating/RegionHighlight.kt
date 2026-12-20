@@ -4,11 +4,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.R as AppCompatR
+import io.github.freew_w.fischdroid.ui.fullDisplayOverlayParams
 
 /**
  * Display-only rectangle overlay for one selected region.
@@ -23,23 +23,24 @@ class RegionHighlight(
 
     private val view = HighlightView(context)
     private var attached = false
+    private var params: WindowManager.LayoutParams? = null
 
     /** Shows the rectangle for [region] (capture/screen pixels) tinted with [accent]. */
     fun show(region: Rect, accent: Int) {
         view.setRegion(region, accent)
+        val next = fullDisplayOverlayParams(context, OVERLAY_FLAGS)
         if (!attached) {
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT,
-            )
-            runCatching { windowManager.addView(view, params) }
+            runCatching { windowManager.addView(view, next) }
+            params = next
             attached = true
         } else {
+            val current = params
+            if (current == null || current.width != next.width || current.height != next.height ||
+                current.x != next.x || current.y != next.y
+            ) {
+                runCatching { windowManager.updateViewLayout(view, next) }
+                params = next
+            }
             view.invalidate()
         }
     }
@@ -48,6 +49,7 @@ class RegionHighlight(
         if (!attached) return
         runCatching { windowManager.removeView(view) }
         attached = false
+        params = null
     }
 
     private class HighlightView(context: Context) : View(context) {
@@ -103,6 +105,11 @@ class RegionHighlight(
     }
 
     companion object {
+        private val OVERLAY_FLAGS = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
         /** Theme color for a region highlight, the same for blocked and track regions. */
         fun accentFor(context: Context): Int =
             context.themeColor(AppCompatR.attr.colorPrimary, Color.CYAN)

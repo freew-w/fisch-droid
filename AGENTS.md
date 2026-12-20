@@ -70,6 +70,10 @@ Use M3 components and theme attributes, not ad-hoc colors.
   `docs/pipeline.md`.
 - Gestures and overlays: how `TapService.setHolding` keeps one continued stroke alive, the
   release-gap rule, and overlay placement/visibility. Details: `docs/gestures.md`.
+- Full-display overlays that draw in capture/screen pixels (HUD, region highlight, pickers) must
+  use `ui/FullDisplayOverlay.kt` (`fullDisplayOverlayParams`, explicit display bounds), never
+  `MATCH_PARENT`: WindowManager fits `MATCH_PARENT` to the cutout safe area, which shifts every
+  drawn marker on a phone with a display cutout. Details: `docs/gestures.md`.
 
 ## Tests and debugging
 

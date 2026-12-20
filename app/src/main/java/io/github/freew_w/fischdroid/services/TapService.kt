@@ -165,6 +165,7 @@ class TapService : AccessibilityService(), GestureSink {
         // The floating windows clamp against display bounds cached at attach time; rotation
         // (for example entering a landscape game) must refresh them.
         floatingConfigHost?.onConfigurationChanged()
+        overlayHost?.onConfigurationChanged()
     }
 
     override fun onServiceConnected() {
