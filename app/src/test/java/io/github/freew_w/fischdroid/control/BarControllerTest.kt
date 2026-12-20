@@ -17,11 +17,11 @@ class BarControllerTest {
     private val jumpThreshold = 50f
 
     @Test
-    fun warmUpReturnsNullUntilEnoughSamples() {
+    fun warmUpReturnsNullForTheFirstSampleOnly() {
         val controller = BarController()
 
         assertNull(controller.decide(100f, Bar(100, 100), 0L, tuning, jumpThreshold))
-        assertNull(controller.decide(100f, Bar(100, 100), 16L, tuning, jumpThreshold))
+        assertNotNull(controller.decide(100f, Bar(100, 100), 16L, tuning, jumpThreshold))
         assertNotNull(controller.decide(100f, Bar(100, 100), 32L, tuning, jumpThreshold))
     }
 

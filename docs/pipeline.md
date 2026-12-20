@@ -27,12 +27,13 @@ The button is cached and re-reported on every frame, so the tap is throttled by 
 In the minigame the profile's `MinigameAnalyzer` + `RodPolicy` + `BarController` drive
 `GestureSink.setHolding` at the frame centre:
 
-- `GENERIC` targets the fish (`FishTarget`).
-- `RUINOUS_OAUTH` targets the fish with its own width-agnostic/contrast detector. The analyzer
-  holds the last fish/bar for up to 6 missed frames; if the slash still hides the fish,
-  `SlashHoldTarget` fixes the target at the bar's centre on the first fish-less frame and returns
-  it until the fish reappears, so a hidden marker does not release and let the bar drift (an error
-  of 0 releases, so targeting the live bar centre would not hold).
+- `GENERIC` targets the fish with `FishTarget`.
+- `RUINOUS_OAUTH` targets the fish with its own width-agnostic/contrast detector. Both fish-target
+  rods use `FishTarget`, which holds the bar's current centre on the first fish-less frame and
+  returns that fixed target until the fish reappears, so a hidden marker (a slash or a missed
+  detection) does not release and let the bar drift (an error of 0 releases, so targeting the live
+  bar centre would not hold). The Ruinous analyzer additionally holds its last fish/bar for up to
+  6 missed frames before reporting nothing.
 - `PINION_ARIA` targets the lowest detected note (the analyzer reports notes in the lead band above
   the track, or from the top of the frame in Resonance), falls back to the fish, and `NoteFirstTarget`
   holds the bar's current centre in Resonance when no note is visible.

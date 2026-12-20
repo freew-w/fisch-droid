@@ -184,3 +184,23 @@ Accuracy after the final detector changes (4 px edge/fish tolerance; ambiguous f
 Not done in this round: controller prediction/latency compensation and real in-game timing; those
 need a scene from the user on the Redmi. Open follow-up: a small cast of remaining Pinion edge
 cases (occluded border, ~5-15 px) if in-game testing shows they matter.
+
+
+## Implementation round 2 (controller)
+
+### D23 — Missing-fish hold for every fish-target rod
+
+`FishTarget` now holds the bar at its current centre on the first fish-less frame and keeps that
+fixed target until the fish reappears; `SlashHoldTarget` was folded into it, so `GENERIC` and
+`RUINOUS_OAUTH` share the rule. Reason: a single missed fish frame used to null the target, which
+made the pipeline release the hold and let the bar drift; the desired behaviour when the fish
+marker is hidden is to keep the bar still. `NoteFirstTarget` keeps the Pinion's Aria note/resonance
+rule unchanged.
+
+### D24 — Controller warm-up shortened to two samples
+
+`BarController.MIN_SAMPLES` is 2: the first sample only records positions and the first decision
+comes from the second sample (previously three). Reason: remove one frame of start-up delay. The
+in-game effect is limited because the minigame has roughly 1.4 s of lock-up at the start (the track
+slides in and the fish/bar are pinned to the centre before control matters), but it costs nothing.
+Target look-ahead, velocity smoothing and gesture-gap handling remain open.

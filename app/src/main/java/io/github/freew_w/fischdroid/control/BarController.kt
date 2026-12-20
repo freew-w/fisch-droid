@@ -28,9 +28,9 @@ class BarController {
         var samples: Int,
     )
 
-    /** Ignore the first few samples while the raw velocities settle. */
+    /** The first sample only records the initial positions; the second gives the first velocity. */
     private companion object {
-        const val MIN_SAMPLES = 3
+        const val MIN_SAMPLES = 2
     }
 
     private var state: State? = null

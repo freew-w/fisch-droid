@@ -141,7 +141,7 @@ a fish to a note is displacement, not a derivative spike.
 
 - Defaults are 1.0 and 0.5.
 - Holds when `u > 0`, releases otherwise; no switching band or hysteresis.
-- 3-sample warm-up; `reset()` on session and minigame transitions.
+- 2-sample warm-up (the first sample only records positions); `reset()` on session and minigame transitions.
 - No bar smoothing, motion model, or prediction.
 
 ## Testing

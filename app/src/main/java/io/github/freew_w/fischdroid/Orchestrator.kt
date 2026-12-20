@@ -10,7 +10,6 @@ import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.control.FishTarget
 import io.github.freew_w.fischdroid.control.NoteFirstTarget
 import io.github.freew_w.fischdroid.control.Rod
-import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.CoinsDetector
 import io.github.freew_w.fischdroid.detection.FramePixels
 import io.github.freew_w.fischdroid.detection.MinigameDetector
@@ -40,7 +39,7 @@ object Orchestrator {
             rods = mapOf(
                 RodProfile.GENERIC to Rod(MinigameDetector(), FishTarget()),
                 RodProfile.PINION_ARIA to Rod(PinionAriaDetector(), NoteFirstTarget()),
-                RodProfile.RUINOUS_OAUTH to Rod(RuinousOathDetector(), SlashHoldTarget()),
+                RodProfile.RUINOUS_OAUTH to Rod(RuinousOathDetector(), FishTarget()),
             ),
             coinsDetector = CoinsDetector(),
             shakeDetector = ShakeDetector(),

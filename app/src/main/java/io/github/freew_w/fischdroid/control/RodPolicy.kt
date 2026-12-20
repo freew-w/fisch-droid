@@ -26,20 +26,13 @@ interface RodPolicy {
     fun targetX(observation: MinigameObservation): Float?
 }
 
-/** Default rods: chase the fish marker. */
-class FishTarget : RodPolicy {
-    override fun reset() = Unit
-
-    override fun targetX(observation: MinigameObservation): Float? =
-        observation.fish?.x?.toFloat()
-}
-
 /**
- * Ruinous Oath: a slash can hide the fish marker for several frames. Hold the bar's current
- * position with a fixed target until the marker returns, instead of releasing and letting the
- * bar drift. A moving target would be released too, because the controller releases on zero error.
+ * Chases the fish marker. When the marker is missing (a brief occlusion, the Ruinous Oath slash, or
+ * a missed detection) hold the bar at its current centre instead of releasing and letting it drift.
+ * The hold position is fixed on the first fish-less frame: chasing the live bar centre would read
+ * as zero error and release.
  */
-class SlashHoldTarget : RodPolicy {
+class FishTarget : RodPolicy {
     private var holdX: Float? = null
 
     override fun reset() {

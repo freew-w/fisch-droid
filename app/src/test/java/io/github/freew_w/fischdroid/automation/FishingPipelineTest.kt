@@ -8,7 +8,6 @@ import io.github.freew_w.fischdroid.control.ControlTuning
 import io.github.freew_w.fischdroid.control.FishTarget
 import io.github.freew_w.fischdroid.control.NoteFirstTarget
 import io.github.freew_w.fischdroid.control.Rod
-import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
@@ -46,7 +45,7 @@ class FishingPipelineTest {
         rods = mapOf(
             RodProfile.GENERIC to Rod(UnusedMinigameDetector(), FishTarget()),
             RodProfile.PINION_ARIA to Rod(UnusedMinigameDetector(), NoteFirstTarget()),
-            RodProfile.RUINOUS_OAUTH to Rod(UnusedMinigameDetector(), SlashHoldTarget()),
+            RodProfile.RUINOUS_OAUTH to Rod(UnusedMinigameDetector(), FishTarget()),
         ),
         coinsDetector = UnusedCoinsDetector(),
         shakeDetector = UnusedShakeDetector(),
@@ -203,7 +202,7 @@ class FishingPipelineTest {
         val ruinousSettings = settings.copy(rodProfile = RodProfile.RUINOUS_OAUTH)
         val ruinous = FishingPipeline(
             rods = mapOf(
-                RodProfile.RUINOUS_OAUTH to Rod(UnusedMinigameDetector(), SlashHoldTarget()),
+                RodProfile.RUINOUS_OAUTH to Rod(UnusedMinigameDetector(), FishTarget()),
             ),
             coinsDetector = UnusedCoinsDetector(),
             shakeDetector = UnusedShakeDetector(),
@@ -230,6 +229,27 @@ class FishingPipelineTest {
             true,
             gestures.holds.last(),
         )
+    }
+
+    @Test
+    fun genericProfileHoldsTheBarWhenTheFishIsMissing() {
+        pipeline.start()
+
+        repeat(3) { index ->
+            pipeline.step(
+                minigame(fish = Fish(300), bar = Bar(100, 100)),
+                settings,
+                2_000L + index * 16L,
+            )
+        }
+        assertEquals(true, gestures.holds.last())
+
+        // The fish disappears: the first fish-less frame fixes the hold target at the bar centre,
+        // so a bar that then drifts left is pulled back instead of being released.
+        pipeline.step(minigame(fish = null, bar = Bar(100, 100)), settings, 2_048L)
+        pipeline.step(minigame(fish = null, bar = Bar(80, 80)), settings, 2_064L)
+
+        assertEquals("a missing fish marker must not release the bar", true, gestures.holds.last())
     }
 
     @Test
@@ -368,7 +388,7 @@ class FishingPipelineTest {
         assertNull(hud.bar)
     }
 
-    /** Drives three minigame frames so [BarController] finishes its warm-up and holds. */
+    /** Drives three minigame frames so the controller has a velocity and holds. */
     private fun fishFrame() {
         pipeline.step(
             FrameObservation(

@@ -17,7 +17,6 @@ import io.github.freew_w.fischdroid.control.ControlTuning
 import io.github.freew_w.fischdroid.control.FishTarget
 import io.github.freew_w.fischdroid.control.NoteFirstTarget
 import io.github.freew_w.fischdroid.control.Rod
-import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.CoinsDetector
 import io.github.freew_w.fischdroid.detection.DetectionSpec
@@ -270,7 +269,7 @@ class DetectorBenchmarkTest {
                     rods = mapOf(
                         RodProfile.GENERIC to Rod(MinigameDetector(), FishTarget()),
                         RodProfile.PINION_ARIA to Rod(PinionAriaDetector(), NoteFirstTarget()),
-                        RodProfile.RUINOUS_OAUTH to Rod(RuinousOathDetector(), SlashHoldTarget()),
+                        RodProfile.RUINOUS_OAUTH to Rod(RuinousOathDetector(), FishTarget()),
                     ),
                     coinsDetector = CoinsDetector(),
                     shakeDetector = ShakeDetector(),
