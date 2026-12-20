@@ -27,3 +27,6 @@ signing.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local reference media and generated tool output
+/references/
