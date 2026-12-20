@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid
 
-import android.graphics.Bitmap
 import io.github.freew_w.fischdroid.automation.DetectionHudSink
 import io.github.freew_w.fischdroid.automation.FishingPipeline
 import io.github.freew_w.fischdroid.automation.GestureSink
@@ -13,6 +12,7 @@ import io.github.freew_w.fischdroid.control.NoteFirstTarget
 import io.github.freew_w.fischdroid.control.Rod
 import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.CoinsDetector
+import io.github.freew_w.fischdroid.detection.FramePixels
 import io.github.freew_w.fischdroid.detection.MinigameDetector
 import io.github.freew_w.fischdroid.detection.PinionAriaDetector
 import io.github.freew_w.fischdroid.detection.RuinousOathDetector
@@ -61,8 +61,8 @@ object Orchestrator {
      * No-op until [attach] runs. Capture is gated on the accessibility service, so this is only a
      * defensive guard for the window between capture start and the accessibility service attaching.
      */
-    fun processFrame(bitmap: Bitmap, frameWidth: Int, frameHeight: Int) {
-        pipeline?.processFrame(bitmap, frameWidth, frameHeight)
+    fun processFrame(frame: FramePixels) {
+        pipeline?.processFrame(frame)
     }
 
     val isRunning: Boolean

@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid.detection
 
-import android.graphics.Bitmap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -52,11 +51,22 @@ class RuinousOathDetector : MinigameAnalyzer {
         const val BAR_MIN_WIDTH_FLOOR = 12
         const val BAR_MIN_WIDTH_DIVISOR = 20
 
-        /** The dark fish marker's colour tolerance and expected thickness. */
-        const val FISH_COLOR_TOLERANCE = 10
+        /**
+         * The dark fish marker is a thin blue-grey line. Its rendered colour shifts darker when
+         * it crosses a bright bar (e.g. ~#3B3746 instead of ~#434B5B), so the colour window is
+         * wider than the nominal colour and bounded by luminance/blueness to keep warm dark bar
+         * fills and the dark-green track-end arrows out.
+         */
+        const val FISH_COLOR_TOLERANCE = 20
+        const val FISH_MIN_LUMINANCE = 45
+        const val FISH_MAX_LUMINANCE = 105
+        const val FISH_MIN_BLUE_OVER_RED = 5
         const val FISH_COLUMN_DIVISOR = 4
         const val FISH_MIN_COLUMNS = 3
         const val FISH_GAP_MERGE = 5
+
+        /** Reject the 1 px light track-border lines, which otherwise match the marker colour. */
+        const val FISH_MIN_WIDTH = 2
         const val FISH_MAX_WIDTH = 16
 
         /** Hold the previous position for ~100 ms at 60 fps instead of releasing on one miss. */
@@ -69,21 +79,20 @@ class RuinousOathDetector : MinigameAnalyzer {
     private var barMisses = 0
     private var pixels = IntArray(0)
 
-    override fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation {
+    override fun detect(frame: FramePixels, spec: DetectionSpec): MinigameObservation {
         val track = spec.track
         if (track.width <= 0 || track.height <= 0) return MinigameObservation()
 
-        // Work on the track region only; a full-frame copy costs more than the scan itself and
-        // this detector never needs anything outside the calibrated track.
+        // Work on the track region only; this detector never needs anything outside it.
         val x = max(0, track.x)
         val y = max(0, track.y)
-        val w = min(bitmap.width - x, track.width)
-        val h = min(bitmap.height - y, track.height)
+        val w = min(frame.width - x, track.width)
+        val h = min(frame.height - y, track.height)
         if (w <= 0 || h <= 0) return MinigameObservation()
 
         val required = w * h
         if (pixels.size < required) pixels = IntArray(required)
-        bitmap.getPixels(pixels, 0, w, x, y, w, h)
+        frame.copyRegion(x, y, w, h, pixels)
 
         val localSpec = DetectionSpec(
             TrackGeometry(0, 0, w, h, track.rodControl),
@@ -97,8 +106,8 @@ class RuinousOathDetector : MinigameAnalyzer {
     }
 
     /**
-     * Pure-JVM entry point for tests: [pixels] is a track-local ARGB image and the returned
-     * coordinates are local to it.
+     * Pure-JVM entry point for tests: [pixels] is a track-local image in the [FramePixels] word
+     * layout (`0xAABBGGRR`) and the returned coordinates are local to it.
      */
     internal fun detectPixels(
         pixels: IntArray,
@@ -172,12 +181,11 @@ class RuinousOathDetector : MinigameAnalyzer {
         val bandRows = band.last - band.first + 1
         val required = max(2, bandRows / BAR_COLUMN_DIVISOR)
         val counts = IntArray(width)
-        for (x in 0 until width) {
-            var count = 0
-            for (y in band) {
-                if (isBarFill(pixels[y * width + x])) count++
+        for (y in band) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (isBarFill(pixels[row + x])) counts[x]++
             }
-            counts[x] = count
         }
 
         val minWidth = max(BAR_MIN_WIDTH_FLOOR, width / BAR_MIN_WIDTH_DIVISOR)
@@ -239,12 +247,11 @@ class RuinousOathDetector : MinigameAnalyzer {
         val bandRows = band.last - band.first + 1
         val required = max(FISH_MIN_COLUMNS, bandRows / FISH_COLUMN_DIVISOR)
         val counts = IntArray(width)
-        for (x in 0 until width) {
-            var count = 0
-            for (y in band) {
-                if (matchesFish(pixels[y * width + x], fishColor)) count++
+        for (y in band) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (matchesFish(pixels[row + x], fishColor)) counts[x]++
             }
-            counts[x] = count
         }
 
         val previous = lastFish
@@ -259,7 +266,7 @@ class RuinousOathDetector : MinigameAnalyzer {
             if (runStart < 0) return
             val end = lastHit
             val runWidth = end - runStart + 1
-            if (runWidth <= FISH_MAX_WIDTH) {
+            if (runWidth in FISH_MIN_WIDTH..FISH_MAX_WIDTH) {
                 val center = if (runCount > 0) {
                     weightedCenter(counts, runStart, end)
                 } else {
@@ -308,8 +315,8 @@ class RuinousOathDetector : MinigameAnalyzer {
     }
 
     private fun isTrackPixel(color: Int): Boolean {
-        val r = (color shr 16) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val b = blueOf(color)
         return luminance(color) <= DARK_MAX_LUMINANCE && b - r <= DARK_MAX_BLUE_OVER_RED
     }
 
@@ -320,9 +327,9 @@ class RuinousOathDetector : MinigameAnalyzer {
      * [FILL_BRIGHT_LUMINANCE] only after checking the track stays below it.
      */
     private fun isBarFill(color: Int): Boolean {
-        val r = (color shr 16) and 0xFF
-        val g = (color shr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
         val level = luminance(r, g, b)
         if (level >= FILL_BRIGHT_LUMINANCE) return true
         return level >= FILL_MIN_LUMINANCE &&
@@ -330,9 +337,13 @@ class RuinousOathDetector : MinigameAnalyzer {
     }
 
     private fun matchesFish(color: Int, fishColor: Int): Boolean {
-        val r = (color shr 16) and 0xFF
-        val g = (color shr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
+        val level = luminance(r, g, b)
+        if (level < FISH_MIN_LUMINANCE || level > FISH_MAX_LUMINANCE) return false
+        if (b - r < FISH_MIN_BLUE_OVER_RED) return false
+        // fishColor is an Android ARGB colour from Config, not a FramePixels word.
         val fr = (fishColor shr 16) and 0xFF
         val fg = (fishColor shr 8) and 0xFF
         val fb = fishColor and 0xFF
@@ -352,7 +363,7 @@ class RuinousOathDetector : MinigameAnalyzer {
     }
 
     private fun luminance(color: Int): Int =
-        luminance((color shr 16) and 0xFF, (color shr 8) and 0xFF, color and 0xFF)
+        luminance(redOf(color), greenOf(color), blueOf(color))
 
     private fun luminance(r: Int, g: Int, b: Int): Int =
         (r * 299 + g * 587 + b * 114) / 1000

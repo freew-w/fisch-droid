@@ -1,7 +1,5 @@
 package io.github.freew_w.fischdroid.detection
 
-import android.graphics.Bitmap
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -26,11 +24,15 @@ class CoinsDetector : CoinsAnalyzer {
         const val FILL_B = 228
         const val COLOR_TOLERANCE = 12
 
-        // Measured C$ bounds: x 0.973-0.992w, y 0.902-0.963h. 0.85 also excludes "Level" and icons.
-        const val ROI_FRACTION = 0.85f
+        // Measured C$ bounds: x 0.973-0.992w, y 0.902-0.963h. The centre thresholds below already
+        // exclude "Level" and icons; keeping a margin around the measured bounds (candidate centres
+        // start at 0.93w / 0.88h) makes the scanned ROI 1.6x smaller than the old 0.85 square.
+        const val ROI_X_FRACTION = 0.90f
+        const val ROI_Y_FRACTION = 0.85f
 
         // Measured fill-only glyph heights: "C" 2.22-2.28% and "$" 2.96-2.97% of frame height.
-        const val MIN_GLYPH_HEIGHT_FRACTION = 0.018f
+        // 1.4% still admits the ~11 px 720p glyphs, which the old 1.8% floor rejected.
+        const val MIN_GLYPH_HEIGHT_FRACTION = 0.014f
         const val MAX_GLYPH_HEIGHT_FRACTION = 0.055f
 
         // Measured fill-only glyph aspects: "C" 0.71-0.74, "$" 0.50; the outline is excluded.
@@ -76,27 +78,29 @@ class CoinsDetector : CoinsAnalyzer {
     private var groupSize = IntArray(0)
 
     @Synchronized
-    override fun isVisible(bitmap: Bitmap, width: Int, height: Int): Boolean {
+    override fun isVisible(frame: FramePixels): Boolean {
+        val width = frame.width
+        val height = frame.height
         if (height >= width) return false
-        val roiX = (width * ROI_FRACTION).toInt()
-        val roiY = (height * ROI_FRACTION).toInt()
+        val roiX = (width * ROI_X_FRACTION).toInt()
+        val roiY = (height * ROI_Y_FRACTION).toInt()
         val roiW = width - roiX
         val roiH = height - roiY
         if (roiW <= 0 || roiH <= 0) return false
 
         val size = roiW * roiH
         if (roiPixels.size < size) roiPixels = IntArray(size)
-        bitmap.getPixels(roiPixels, 0, roiW, roiX, roiY, roiW, roiH)
+        frame.copyRegion(roiX, roiY, roiW, roiH, roiPixels)
         return detect(roiPixels, roiW, roiH, roiX, roiY, width, height)
     }
 
     private fun isFill(pixel: Int): Boolean {
-        val r = (pixel shr 16) and 0xFF
-        val g = (pixel shr 8) and 0xFF
-        val b = pixel and 0xFF
-        return abs(r - FILL_R) <= COLOR_TOLERANCE &&
-                abs(g - FILL_G) <= COLOR_TOLERANCE &&
-                abs(b - FILL_B) <= COLOR_TOLERANCE
+        val r = redOf(pixel)
+        val g = greenOf(pixel)
+        val b = blueOf(pixel)
+        return r >= FILL_R - COLOR_TOLERANCE && r <= FILL_R + COLOR_TOLERANCE &&
+            g >= FILL_G - COLOR_TOLERANCE && g <= FILL_G + COLOR_TOLERANCE &&
+            b >= FILL_B - COLOR_TOLERANCE && b <= FILL_B + COLOR_TOLERANCE
     }
 
     private fun aspect(width: Int, height: Int) = width.toFloat() / height

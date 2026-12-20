@@ -23,7 +23,7 @@ class PinionAriaDetectorInstrumentedTest {
         val bitmap = frame(markerX = 400, fill = false)
         val spec = DetectionSpec(TrackGeometry(0, 50, width, 30, 0f), 0)
 
-        val fish = PinionAriaDetector().detect(bitmap, spec).fish
+        val fish = PinionAriaDetector().detect(FramePixels.fromBitmap(bitmap), spec).fish
 
         assertNotNull(fish)
         assertEquals(400f, fish!!.x.toFloat(), 2f)
@@ -34,7 +34,7 @@ class PinionAriaDetectorInstrumentedTest {
         val bitmap = frame(markerX = 600, fill = true)
         val spec = DetectionSpec(TrackGeometry(0, 50, width, 30, 0f), 0)
 
-        val fish = PinionAriaDetector().detect(bitmap, spec).fish
+        val fish = PinionAriaDetector().detect(FramePixels.fromBitmap(bitmap), spec).fish
 
         assertNotNull(fish)
         assertEquals(600f, fish!!.x.toFloat(), 2f)
@@ -45,7 +45,7 @@ class PinionAriaDetectorInstrumentedTest {
         val bitmap = frame(markerX = -1, fill = true)
         val spec = DetectionSpec(TrackGeometry(0, 50, width, 30, 0f), 0)
 
-        assertNull(PinionAriaDetector().detect(bitmap, spec).fish)
+        assertNull(PinionAriaDetector().detect(FramePixels.fromBitmap(bitmap), spec).fish)
     }
 
     @Test
@@ -65,7 +65,7 @@ class PinionAriaDetectorInstrumentedTest {
         }
         val spec = DetectionSpec(TrackGeometry(0, 270, width, 30, 0f), 0)
 
-        val notes = PinionAriaDetector().detect(bitmap, spec).notes
+        val notes = PinionAriaDetector().detect(FramePixels.fromBitmap(bitmap), spec).notes
 
         assertEquals(1, notes.size)
         assertEquals(515f, notes[0].x.toFloat(), 2f)
@@ -79,10 +79,10 @@ class PinionAriaDetectorInstrumentedTest {
         // Resonance but a falling note at y=50..80 must still be found.
         val spec = DetectionSpec(TrackGeometry(0, 200, width, 30, 0f), 0)
         val resonance = PinionAriaDetector().detect(
-            resonanceFrame(decorative = true, resonance = true), spec
+            FramePixels.fromBitmap(resonanceFrame(decorative = true, resonance = true)), spec
         )
         val normal = PinionAriaDetector().detect(
-            resonanceFrame(decorative = true, resonance = false), spec
+            FramePixels.fromBitmap(resonanceFrame(decorative = true, resonance = false)), spec
         )
 
         assertTrue(resonance.resonance)

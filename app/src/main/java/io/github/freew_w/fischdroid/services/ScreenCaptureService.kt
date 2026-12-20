@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -25,6 +26,7 @@ import androidx.core.graphics.createBitmap
 import androidx.window.layout.WindowMetricsCalculator
 import io.github.freew_w.fischdroid.Orchestrator
 import io.github.freew_w.fischdroid.R
+import io.github.freew_w.fischdroid.detection.FramePixels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,14 +101,29 @@ class ScreenCaptureService : Service() {
         }
 
         /** Copies the current frame for a waiting picker. Called on the capture worker. */
-        private fun deliverFrame(source: Bitmap, width: Int, height: Int) {
+        private fun deliverFrame(image: Image, width: Int, height: Int) {
             val request = synchronized(frameRequestLock) {
                 frameRequest.also { frameRequest = null }
             } ?: return
-            // The bitmap is stride padded to bufferWidth; crop back to the visible width so screen
-            // coordinates map 1:1 onto the frozen frame.
-            val frozen = runCatching { Bitmap.createBitmap(source, 0, 0, width, height) }
-                .getOrNull()
+            val frozen = runCatching {
+                val plane = image.planes[0]
+                val pixelStride = plane.pixelStride
+                val bufferWidth = maxOf(
+                    image.width,
+                    (plane.rowStride + pixelStride - 1) / pixelStride,
+                )
+                val buffer = plane.buffer
+                buffer.rewind()
+                val full = createBitmap(bufferWidth, height)
+                full.copyPixelsFromBuffer(buffer)
+                // The bitmap is stride padded to bufferWidth; crop back to the visible width so
+                // screen coordinates map 1:1 onto the frozen frame.
+                if (bufferWidth == width) {
+                    full
+                } else {
+                    Bitmap.createBitmap(full, 0, 0, width, height).also { full.recycle() }
+                }
+            }.getOrNull()
             Handler(Looper.getMainLooper()).post { request(frozen) }
         }
 
@@ -123,9 +140,7 @@ class ScreenCaptureService : Service() {
         val projection: MediaProjection,
         var reader: ImageReader,
         var display: VirtualDisplay,
-    ) {
-        var bitmap: Bitmap? = null
-    }
+    )
 
     private var session: CaptureSession? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -133,6 +148,9 @@ class ScreenCaptureService : Service() {
 
     @Volatile
     private var isProcessingFrame = false
+
+    /** Reused packed frame buffer; resized only when the capture geometry changes. */
+    private var frameBuffer: FramePixels? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -202,8 +220,6 @@ class ScreenCaptureService : Service() {
 
         val current = session ?: return
         current.reader.close()
-        current.bitmap?.recycle()
-        current.bitmap = null
 
         val size = screenMetrics()
         val reader = newImageReader(size.width, size.height)
@@ -257,7 +273,6 @@ class ScreenCaptureService : Service() {
         current.projection.stop()
         current.reader.close()
         current.display.release()
-        current.bitmap?.recycle()
     }
 
     private fun screenMetrics(): CaptureSize {
@@ -274,7 +289,7 @@ class ScreenCaptureService : Service() {
     }
 
     private fun onImageAvailable(reader: ImageReader) {
-        val current = session ?: return
+        if (session == null) return
         val image = reader.acquireLatestImage() ?: return
 
         if (isProcessingFrame) {
@@ -284,23 +299,30 @@ class ScreenCaptureService : Service() {
         isProcessingFrame = true
 
         val plane = image.planes[0]
-        val pixelStride = plane.pixelStride
-        val bufferWidth = maxOf(image.width, (plane.rowStride + pixelStride - 1) / pixelStride)
-        val bufferHeight = image.height
         val frameWidth = image.width
+        val frameHeight = image.height
 
         serviceScope.launch {
             try {
-                // Keep a local reference so a configuration change cannot null it mid-frame.
-                val frameBitmap =
-                    current.bitmap?.takeIf { it.width == bufferWidth && it.height == bufferHeight }
-                        ?: createBitmap(bufferWidth, bufferHeight).also { current.bitmap = it }
-
-                plane.buffer.rewind()
-                frameBitmap.copyPixelsFromBuffer(plane.buffer)
-
-                deliverFrame(frameBitmap, frameWidth, bufferHeight)
-                Orchestrator.processFrame(frameBitmap, frameWidth, bufferHeight)
+                deliverFrame(image, frameWidth, frameHeight)
+                // Bulk-copy the plane into the packed pixel buffer once; detectors index it
+                // directly. The Image stays open until the frame has been processed.
+                val stride = FramePixels.strideFor(frameWidth, plane.rowStride, plane.pixelStride)
+                val cached = frameBuffer
+                val frame = if (
+                    cached != null &&
+                    cached.width == frameWidth &&
+                    cached.height == frameHeight &&
+                    cached.stride == stride
+                ) {
+                    cached
+                } else {
+                    FramePixels.allocate(frameWidth, frameHeight, stride)
+                        .also { frameBuffer = it }
+                }
+                if (frame.readPlane(plane.buffer, plane.rowStride, plane.pixelStride)) {
+                    Orchestrator.processFrame(frame)
+                }
             } finally {
                 runCatching { image.close() }
                 isProcessingFrame = false

@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid.automation
 
-import android.graphics.Bitmap
 import io.github.freew_w.fischdroid.config.PixelRegion
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
@@ -13,6 +12,7 @@ import io.github.freew_w.fischdroid.control.SlashHoldTarget
 import io.github.freew_w.fischdroid.detection.Bar
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
+import io.github.freew_w.fischdroid.detection.FramePixels
 import io.github.freew_w.fischdroid.detection.Fish
 import io.github.freew_w.fischdroid.detection.MinigameAnalyzer
 import io.github.freew_w.fischdroid.detection.MinigameObservation
@@ -491,19 +491,19 @@ class FishingPipelineTest {
     }
 
     private class UnusedMinigameDetector : MinigameAnalyzer {
-        override fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation =
+        override fun detect(frame: FramePixels, spec: DetectionSpec): MinigameObservation =
             error("step tests do not detect frames")
 
         override fun reset() = Unit
     }
 
     private class UnusedCoinsDetector : CoinsAnalyzer {
-        override fun isVisible(bitmap: Bitmap, width: Int, height: Int): Boolean =
+        override fun isVisible(frame: FramePixels): Boolean =
             error("step tests do not detect frames")
     }
 
     private class UnusedShakeDetector : ShakeAnalyzer {
-        override fun find(bitmap: Bitmap, width: Int, height: Int): ShakeButton? =
+        override fun find(frame: FramePixels): ShakeButton? =
             error("step tests do not detect frames")
     }
 

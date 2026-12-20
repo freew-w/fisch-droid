@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid.detection
 
-import android.graphics.Bitmap
 import java.util.Arrays
 import kotlin.math.cos
 import kotlin.math.max
@@ -24,6 +23,9 @@ import kotlin.math.sin
  *  2. keep letter-shaped components and group them into five-letter words by height/geometry;
  *  3. verify that a bright ring of the expected radius surrounds the word and that the disk
  *     interior is darker than the ring.
+ *
+ * Pixels are read straight out of the packed capture array, so no per-frame copy or component
+ * buffer is allocated for the scan.
  *
  * Coordinates are full-frame pixels. Callers should only pass landscape frames, which is the
  * orientation the game is played in.
@@ -71,32 +73,29 @@ class ShakeDetector : ShakeAnalyzer {
     private val COS = FloatArray(RING_STEPS) { cos(2.0 * Math.PI * it / RING_STEPS).toFloat() }
     private val SIN = FloatArray(RING_STEPS) { sin(2.0 * Math.PI * it / RING_STEPS).toFloat() }
 
-    /** Reused so the capture loop does not allocate a full-frame buffer on every frame. */
-    private var pixelBuffer = IntArray(0)
-
-    /**
-     * Convenience entry point for the capture pipeline. [width] and [height] describe the real
-     * frame; [bitmap] may be wider because of row-stride padding, in which case only the top-left
-     * `width x height` region is analyzed.
-     */
     @Synchronized
-    override fun find(bitmap: Bitmap, width: Int, height: Int): ShakeButton? {
+    override fun find(frame: FramePixels): ShakeButton? {
+        val width = frame.width
+        val height = frame.height
         if (width <= 0 || height <= 0) return null
-        val needed = width * height
-        if (pixelBuffer.size < needed) pixelBuffer = IntArray(needed)
-        bitmap.getPixels(pixelBuffer, 0, width, 0, 0, width, height)
-        return find(pixelBuffer, width, height)
+        // The game is played in landscape; portrait frames are not this screen.
+        if (height >= width) return null
+        return find(frame.pixels, width, height, frame.stride)
     }
 
     /**
-     * Pure-JVM entry point, used by tests. [pixels] is packed ARGB with `width` pixels per row.
+     * Pure-JVM entry point, used by tests. [pixels] is packed with `width` pixels per row.
      */
     fun find(pixels: IntArray, width: Int, height: Int): ShakeButton? {
         if (width <= 0 || height <= 0 || pixels.size < width * height) return null
         // The game is played in landscape; portrait frames are not this screen.
         if (height >= width) return null
+        return find(pixels, width, height, width)
+    }
 
-        val components = findWhiteComponents(pixels, width, height)
+    private fun find(pixels: IntArray, width: Int, height: Int, stride: Int): ShakeButton? {
+        if (pixels.size < stride * height) return null
+        val components = findWhiteComponents(pixels, width, height, stride)
         val maxLetterHeight =
             max(MIN_LETTER_HEIGHT + 1, (min(width, height) * MAX_LETTER_HEIGHT_FRACTION).toInt())
 
@@ -132,7 +131,7 @@ class ShakeDetector : ShakeAnalyzer {
 
             val centerX = (left + right) / 2
             val centerY = (top + bottom) / 2
-            val ring = findRing(pixels, width, height, centerX, centerY, wordWidth) ?: continue
+            val ring = findRing(pixels, width, height, stride, centerX, centerY, wordWidth) ?: continue
 
             if (ring.score < MIN_RING_SCORE ||
                 ring.coverage < MIN_RING_COVERAGE ||
@@ -167,7 +166,12 @@ class ShakeDetector : ShakeAnalyzer {
      * runs it overlaps in the row above. Only one union-find node per run is needed, so memory
      * stays tiny even on a 2400x1080 frame.
      */
-    private fun findWhiteComponents(pixels: IntArray, width: Int, height: Int): List<Component> {
+    private fun findWhiteComponents(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        stride: Int,
+    ): List<Component> {
         val runs = RunUnionFind()
 
         var prevStart = IntArray(width + 1)
@@ -180,15 +184,33 @@ class ShakeDetector : ShakeAnalyzer {
         var curId = IntArray(width + 1)
         var curCount: Int
 
+        val greenMin = WHITE_LEVEL shl 8
+        val blueMin = WHITE_LEVEL shl 16
         for (y in 0 until height) {
+            val row = y * stride
             curCount = 0
             var x = 0
-            val row = y * width
             while (x < width) {
-                while (x < width && !isWhite(pixels[row + x])) x++
+                var pixel = pixels[row + x]
+                while (x < width &&
+                    ((pixel and 0xFF) < WHITE_LEVEL ||
+                        (pixel and 0xFF00) < greenMin ||
+                        (pixel and 0xFF0000) < blueMin)
+                ) {
+                    x++
+                    if (x < width) pixel = pixels[row + x]
+                }
                 if (x >= width) break
                 val start = x
-                while (x < width && isWhite(pixels[row + x])) x++
+                x++
+                while (x < width) {
+                    pixel = pixels[row + x]
+                    if ((pixel and 0xFF) < WHITE_LEVEL ||
+                        (pixel and 0xFF00) < greenMin ||
+                        (pixel and 0xFF0000) < blueMin
+                    ) break
+                    x++
+                }
                 val end = x - 1
                 val id = runs.add(start, end, y)
                 curStart[curCount] = start
@@ -223,12 +245,6 @@ class ShakeDetector : ShakeAnalyzer {
         }
 
         return runs.components()
-    }
-
-    private fun isWhite(pixel: Int): Boolean {
-        return ((pixel shr 16) and 0xFF) >= WHITE_LEVEL &&
-                ((pixel shr 8) and 0xFF) >= WHITE_LEVEL &&
-                (pixel and 0xFF) >= WHITE_LEVEL
     }
 
     /**
@@ -277,6 +293,7 @@ class ShakeDetector : ShakeAnalyzer {
         pixels: IntArray,
         width: Int,
         height: Int,
+        stride: Int,
         centerX: Int,
         centerY: Int,
         wordWidth: Int,
@@ -299,7 +316,7 @@ class ShakeDetector : ShakeAnalyzer {
                     val x = (centerX + r * COS[angle]).roundToInt()
                     val y = (centerY + r * SIN[angle]).roundToInt()
                     if (x in 0 until width && y in 0 until height) {
-                        val luminance = luminance(pixels[y * width + x])
+                        val luminance = luminance(pixels[y * stride + x])
                         if (!found || luminance > peak) {
                             peak = luminance
                             found = true
@@ -315,7 +332,7 @@ class ShakeDetector : ShakeAnalyzer {
                 val x = (centerX + radius * 0.5f * COS[angle]).roundToInt()
                 val y = (centerY + radius * 0.5f * SIN[angle]).roundToInt()
                 if (x in 0 until width && y in 0 until height) {
-                    innerValues[innerCount++] = luminance(pixels[y * width + x])
+                    innerValues[innerCount++] = luminance(pixels[y * stride + x])
                 }
             }
             if (innerCount == 0) continue
@@ -343,9 +360,9 @@ class ShakeDetector : ShakeAnalyzer {
     }
 
     private fun luminance(pixel: Int): Int {
-        val r = (pixel shr 16) and 0xFF
-        val g = (pixel shr 8) and 0xFF
-        val b = pixel and 0xFF
+        val r = redOf(pixel)
+        val g = greenOf(pixel)
+        val b = blueOf(pixel)
         return (r * 299 + g * 587 + b * 114) / 1000
     }
 

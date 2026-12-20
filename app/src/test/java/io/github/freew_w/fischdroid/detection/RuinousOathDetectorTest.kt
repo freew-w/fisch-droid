@@ -16,17 +16,24 @@ class RuinousOathDetectorTest {
         const val BAND_TOP = 40
         const val BAND_BOTTOM = 59
 
-        const val BACKGROUND = 0xFFF2F2F2.toInt()
-        const val TRACK = 0xFF141414.toInt()
-        const val DARK_BLUE_ARENA = 0xFF2B3C6A.toInt()
-        const val NEUTRAL_TRACK = 0xFF303234.toInt()
-        const val DARK_RED_BAR = 0xFF4C2C30.toInt()
-        const val WHITE_BAR = 0xFFF1F1F1.toInt()
-        const val TINTED_BAR = 0xFFD2E1EB.toInt()
-        const val RED_BAR = 0xFFEC142C.toInt()
-        const val MARKER = 0xFF464B5B.toInt()
-        const val SLASH = 0xFFB41E1E.toInt()
-        const val FISH_ICON = 0xFFA8B0BA.toInt()
+        /** Converts an Android ARGB colour into the packed FramePixels word 0xAABBGGRR. */
+        fun word(argb: Int): Int =
+            (argb and 0xFF000000.toInt()) or
+                ((argb and 0xFF) shl 16) or
+                (argb and 0xFF00) or
+                ((argb ushr 16) and 0xFF)
+
+        val BACKGROUND = word(0xFFF2F2F2.toInt())
+        val TRACK = word(0xFF141414.toInt())
+        val DARK_BLUE_ARENA = word(0xFF2B3C6A.toInt())
+        val NEUTRAL_TRACK = word(0xFF303234.toInt())
+        val DARK_RED_BAR = word(0xFF4C2C30.toInt())
+        val WHITE_BAR = word(0xFFF1F1F1.toInt())
+        val TINTED_BAR = word(0xFFD2E1EB.toInt())
+        val RED_BAR = word(0xFFEC142C.toInt())
+        val MARKER = word(0xFF464B5B.toInt())
+        val SLASH = word(0xFFB41E1E.toInt())
+        val FISH_ICON = word(0xFFA8B0BA.toInt())
 
         /** The marker colour the generic detector tracks; also the app's default fish colour. */
         val FISH_COLOR = (67 shl 16) or (75 shl 8) or 91
@@ -89,6 +96,7 @@ class RuinousOathDetectorTest {
         val image: BufferedImage = checkNotNull(ImageIO.read(stream)) { "cannot decode $name" }
         val pixels = IntArray(image.width * image.height)
         image.getRGB(0, 0, image.width, image.height, pixels, 0, image.width)
+        for (i in pixels.indices) pixels[i] = word(pixels[i])
         return pixels
     }
 
@@ -265,7 +273,7 @@ class RuinousOathDetectorTest {
                 markerX = 200,
                 slashX = 180,
                 slashWidth = 12,
-                slashColor = 0xFF301010.toInt(),
+                slashColor = word(0xFF301010.toInt()),
             ),
         )
 

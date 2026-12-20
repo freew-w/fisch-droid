@@ -1,16 +1,14 @@
 package io.github.freew_w.fischdroid.detection
 
-import android.graphics.Bitmap
-
 /**
- * Ports for the three independent visual checks. The automation pipeline depends on these
- * interfaces, not on the concrete implementations, so a new detector can be swapped in (or a
- * fake used in tests) without touching the state machine.
+ * Ports for the independent visual checks. The automation pipeline depends on these interfaces,
+ * not on the concrete implementations, so a new detector can be swapped in (or a fake used in
+ * tests) without touching the state machine.
  */
 
 /** Finds the minigame state inside the calibrated track. Stateful; call [reset]. */
 interface MinigameAnalyzer {
-    fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation
+    fun detect(frame: FramePixels, spec: DetectionSpec): MinigameObservation
 
     /** Forgets the previous frame's positions. Call when automation stops or leaves the minigame. */
     fun reset()
@@ -18,12 +16,10 @@ interface MinigameAnalyzer {
 
 /** Reports whether the cream "C$" HUD indicator is visible (i.e. the game is *not* in the minigame). */
 interface CoinsAnalyzer {
-    /** [width]/[height] are the real frame size; a [Bitmap] can carry row-stride padding. */
-    fun isVisible(bitmap: Bitmap, width: Int, height: Int): Boolean
+    fun isVisible(frame: FramePixels): Boolean
 }
 
 /** Finds the "SHAKE" button. Returns null for portrait frames and frames without the button. */
 interface ShakeAnalyzer {
-    /** [width]/[height] are the real frame size; a [Bitmap] can carry row-stride padding. */
-    fun find(bitmap: Bitmap, width: Int, height: Int): ShakeButton?
+    fun find(frame: FramePixels): ShakeButton?
 }

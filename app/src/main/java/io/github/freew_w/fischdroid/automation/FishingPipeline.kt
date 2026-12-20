@@ -1,12 +1,12 @@
 package io.github.freew_w.fischdroid.automation
 
-import android.graphics.Bitmap
 import io.github.freew_w.fischdroid.config.RodProfile
 import io.github.freew_w.fischdroid.config.Settings
 import io.github.freew_w.fischdroid.control.BarController
 import io.github.freew_w.fischdroid.control.Rod
 import io.github.freew_w.fischdroid.detection.CoinsAnalyzer
 import io.github.freew_w.fischdroid.detection.DetectionSpec
+import io.github.freew_w.fischdroid.detection.FramePixels
 import io.github.freew_w.fischdroid.detection.MinigameObservation
 import io.github.freew_w.fischdroid.detection.ShakeAnalyzer
 import io.github.freew_w.fischdroid.detection.ShakeButton
@@ -92,11 +92,13 @@ class FishingPipeline(
      * Detects the current frame and feeds it to [step]. Safe to call before [start]; it simply
      * keeps the hold released and the overlay clear.
      */
-    fun processFrame(bitmap: Bitmap, frameWidth: Int, frameHeight: Int) {
+    fun processFrame(frame: FramePixels) {
         if (!running) {
             synchronized(this) { if (!running) enterIdle() }
             return
         }
+        val frameWidth = frame.width
+        val frameHeight = frame.height
         if (frameHeight > frameWidth) {
             synchronized(this) { if (running) enterIdle() }
             return
@@ -106,12 +108,12 @@ class FishingPipeline(
         val now = clock.nowMs()
 
         // "C$" visible means the HUD is showing, which means the fishing bar is NOT on screen.
-        val inMinigame = !coinsDetector.isVisible(bitmap, frameWidth, frameHeight)
+        val inMinigame = !coinsDetector.isVisible(frame)
         val observation = if (inMinigame) {
             cachedShakeButton = null
             val observation = rods[snapshot.rodProfile]
                 ?.detector
-                ?.detect(bitmap, DetectionSpec(snapshot.track, snapshot.fishColor))
+                ?.detect(frame, DetectionSpec(snapshot.track, snapshot.fishColor))
                 ?: MinigameObservation()
             FrameObservation(
                 inMinigame = true,
@@ -125,7 +127,7 @@ class FishingPipeline(
         } else {
             if (now - lastShakeScanMs >= SHAKE_SCAN_INTERVAL_MS) {
                 lastShakeScanMs = now
-                cachedShakeButton = shakeDetector.find(bitmap, frameWidth, frameHeight)
+                cachedShakeButton = shakeDetector.find(frame)
             }
             FrameObservation(
                 inMinigame = false,

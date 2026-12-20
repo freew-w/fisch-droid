@@ -1,6 +1,5 @@
 package io.github.freew_w.fischdroid.detection
 
-import android.graphics.Bitmap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -16,9 +15,9 @@ import kotlin.math.min
  * once they are in the lead band near the track; the bird sprite lives inside the excluded gap
  * directly above the track.
  *
- * The frame is copied into an [IntArray] once per detection. `Bitmap.getPixel` is a JNI call, and
- * a full-region scan with it costs far more than the scan itself; array indexing keeps the
- * detector within a frame budget.
+ * Only the track, the note band and the resonance strip are copied out of the frame. The note
+ * band is the largest region; it is scanned with a frame-size-dependent pixel step, so a 720p
+ * frame is not scanned pixel-for-pixel more densely than a 1080p one.
  */
 class PinionAriaDetector : MinigameAnalyzer {
     private companion object {
@@ -41,24 +40,34 @@ class PinionAriaDetector : MinigameAnalyzer {
     private var lastBar: Bar? = null
     private var fishMisses = 0
     private var barMisses = 0
-    private var pixels = IntArray(0)
+    private var trackPixels = IntArray(0)
 
-    override fun detect(bitmap: Bitmap, spec: DetectionSpec): MinigameObservation {
+    override fun detect(frame: FramePixels, spec: DetectionSpec): MinigameObservation {
         val track = spec.track
         if (track.width <= 0 || track.height <= 0) {
             return MinigameObservation()
         }
 
-        val width = bitmap.width
-        val height = bitmap.height
-        val required = width * height
-        if (pixels.size < required) pixels = IntArray(required)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val width = frame.width
+        val height = frame.height
+        val roiX0 = max(0, track.x - BAR_SCAN_MARGIN)
+        val roiX1 = min(width - 1, track.x + track.width - 1 + BAR_SCAN_MARGIN)
+        val roiY0 = max(0, track.y - max(2, track.height / 8))
+        val roiY1 = min(height - 1, track.y + track.height - 1)
+        val roiW = roiX1 - roiX0 + 1
+        val roiH = roiY1 - roiY0 + 1
+        if (roiW <= 0 || roiH <= 0) {
+            return MinigameObservation(fish = fallbackFish(), bar = fallbackBar())
+        }
 
-        val fish = findFish(pixels, width, height, track)
-        val bar = findBar(pixels, width, height, track)
-        val resonance = isResonance(pixels, width, height, track)
-        val notes = findNotes(pixels, width, height, track, resonance)
+        val required = roiW * roiH
+        if (trackPixels.size < required) trackPixels = IntArray(required)
+        frame.copyRegion(roiX0, roiY0, roiW, roiH, trackPixels)
+
+        val fish = findFish(trackPixels, roiX0, roiY0, roiW, roiH, track)
+        val bar = findBar(trackPixels, roiX0, roiY0, roiW, roiH, track)
+        val resonance = isResonance(frame, width, height, track)
+        val notes = findNotes(frame, width, height, track, resonance)
 
         return MinigameObservation(
             fish = fish,
@@ -68,12 +77,19 @@ class PinionAriaDetector : MinigameAnalyzer {
         )
     }
 
-    private fun findFish(pixels: IntArray, width: Int, height: Int, track: TrackGeometry): Fish? {
+    private fun findFish(
+        pixels: IntArray,
+        roiX0: Int,
+        roiY0: Int,
+        roiW: Int,
+        roiH: Int,
+        track: TrackGeometry,
+    ): Fish? {
         // The marker's top is saturated cyan. This is the cheapest, most precise cue, but it can
         // disappear when screen scaling or the calibrated track starts a few pixels below the
         // marker's top. Fall back to the marker's full-height cyan-to-purple gradient.
-        val fish = findCyanFish(pixels, width, height, track)
-            ?: findGradientFish(pixels, width, height, track)
+        val fish = findCyanFish(pixels, roiX0, roiY0, roiW, roiH, track)
+            ?: findGradientFish(pixels, roiX0, roiY0, roiW, roiH, track)
         if (fish == null) return fallbackFish()
 
         fishMisses = 0
@@ -83,23 +99,24 @@ class PinionAriaDetector : MinigameAnalyzer {
 
     private fun findCyanFish(
         pixels: IntArray,
-        width: Int,
-        height: Int,
+        roiX0: Int,
+        roiY0: Int,
+        roiW: Int,
+        roiH: Int,
         track: TrackGeometry,
     ): Fish? {
-        val x1 = max(0, track.x)
-        val x2 = min(width - 1, track.x + track.width - 1)
-        val y1 = max(0, track.y)
-        val y2 = min(height - 1, track.y + track.height - 1)
+        val x1 = max(roiX0, track.x)
+        val x2 = min(roiX0 + roiW - 1, track.x + track.width - 1)
+        val y1 = max(roiY0, track.y)
+        val y2 = min(roiY0 + roiH - 1, track.y + track.height - 1)
         if (x1 > x2 || y1 > y2) return null
 
         val counts = IntArray(x2 - x1 + 1)
-        for (x in x1..x2) {
-            var count = 0
-            for (y in y1..y2) {
-                if (isFishPixel(pixels[y * width + x])) count++
+        for (y in y1..y2) {
+            val rowBase = (y - roiY0) * roiW - roiX0
+            for (x in x1..x2) {
+                if (isFishPixel(pixels[rowBase + x])) counts[x - x1]++
             }
-            counts[x - x1] = count
         }
 
         // Only the top of the marker is saturated cyan; its lower half fades to purple. A low
@@ -143,14 +160,16 @@ class PinionAriaDetector : MinigameAnalyzer {
      */
     private fun findGradientFish(
         pixels: IntArray,
-        width: Int,
-        height: Int,
+        roiX0: Int,
+        roiY0: Int,
+        roiW: Int,
+        roiH: Int,
         track: TrackGeometry,
     ): Fish? {
-        val x1 = max(0, track.x)
-        val x2 = min(width - 1, track.x + track.width - 1)
-        val y1 = max(0, track.y - max(2, track.height / 8))
-        val y2 = min(height - 1, track.y + track.height - 1)
+        val x1 = max(roiX0, track.x)
+        val x2 = min(roiX0 + roiW - 1, track.x + track.width - 1)
+        val y1 = max(roiY0, track.y - max(2, track.height / 8))
+        val y2 = min(roiY0 + roiH - 1, track.y + track.height - 1)
         val rows = y2 - y1 + 1
         if (x1 > x2 || rows < 4) return null
 
@@ -161,8 +180,9 @@ class PinionAriaDetector : MinigameAnalyzer {
 
         for (x in x1..x2) {
             var runLength = 0
+            val localX = x - roiX0
             for (y in y1..y2) {
-                val color = pixels[y * width + x]
+                val color = pixels[(y - roiY0) * roiW + localX]
                 val g = (color ushr 8) and 0xFF
                 if (!isHighBluePixel(color)) {
                     val score = scoreRun(runGreens, runLength, minRun)
@@ -206,24 +226,25 @@ class PinionAriaDetector : MinigameAnalyzer {
 
     private fun findBar(
         pixels: IntArray,
-        width: Int,
-        height: Int,
+        roiX0: Int,
+        roiY0: Int,
+        roiW: Int,
+        roiH: Int,
         track: TrackGeometry,
     ): Bar? {
-        val x1 = max(0, track.x - BAR_SCAN_MARGIN)
-        val x2 = min(width - 1, track.x + track.width + BAR_SCAN_MARGIN)
-        val y1 = max(0, track.y + BAR_TOP_INSET)
-        val y2 = min(height - 1, track.y + track.height - BAR_BOTTOM_INSET)
+        val x1 = max(roiX0, track.x - BAR_SCAN_MARGIN)
+        val x2 = min(roiX0 + roiW - 1, track.x + track.width + BAR_SCAN_MARGIN)
+        val y1 = max(roiY0, track.y + BAR_TOP_INSET)
+        val y2 = min(roiY0 + roiH - 1, track.y + track.height - BAR_BOTTOM_INSET)
         if (x1 > x2 || y1 > y2) return fallbackBar()
 
         val counts = IntArray(x2 - x1 + 1)
-        for (x in x1..x2) {
-            var count = 0
-            for (y in y1..y2) {
-                val color = pixels[y * width + x]
-                if (isBarBorderPixel(color) || isRedBarPixel(color)) count++
+        for (y in y1..y2) {
+            val rowBase = (y - roiY0) * roiW - roiX0
+            for (x in x1..x2) {
+                val color = pixels[rowBase + x]
+                if (isBarBorderPixel(color) || isRedBarPixel(color)) counts[x - x1]++
             }
-            counts[x - x1] = count
         }
 
         // A bar border spans the whole sampled height; a note glyph only clips the track, so a
@@ -238,7 +259,10 @@ class PinionAriaDetector : MinigameAnalyzer {
             }
         }
 
-        if (minX < 0 || maxX < minX) return fallbackBar()
+        // A bar is a wide rounded rectangle; a couple of bright fill columns passing the border
+        // test (or one border hidden by the fish marker) must not be reported as a 2 px bar.
+        val minWidth = max(16, track.width / 8)
+        if (minX < 0 || maxX - minX + 1 < minWidth) return fallbackBar()
 
         barMisses = 0
         val bar = Bar(x1 + minX, x1 + maxX)
@@ -252,7 +276,7 @@ class PinionAriaDetector : MinigameAnalyzer {
     }
 
     private fun findNotes(
-        pixels: IntArray,
+        frame: FramePixels,
         frameWidth: Int,
         frameHeight: Int,
         track: TrackGeometry,
@@ -281,27 +305,31 @@ class PinionAriaDetector : MinigameAnalyzer {
         val y2 = min(frameHeight - 1, rawY2)
         if (x1 > x2 || y1 > y2) return emptyList()
 
-        val step = max(1, frameHeight / 540)
-        // Work in sampled columns, so convert the pixel gap and glyph width limits through `step`.
-        val gap = max(2, (frameWidth / 480) / step)
-        val minWidth = max(8, frameWidth / 96)
+        val bagW = x2 - x1 + 1
+        val bagH = y2 - y1 + 1
+        val pixels = frame.pixels
+        val stride = frame.stride
+
+        // Sample the note band instead of visiting every pixel. At this step a glyph is still
+        // covered by ~12 samples in each direction on both 1080p and 720p references.
+        val step = max(1, frameHeight / 270)
+        // Runs are measured in pixel columns, so the gap is kept in pixels too (at least one
+        // sampling step, otherwise consecutive sampled columns of one glyph split the run).
+        val gap = max(step, max(2, frameWidth / 480))
+        val minWidth = max(8, frameWidth / 160)
         val maxWidth = max(48, frameWidth / 16)
 
-        val count = IntArray(x2 - x1 + 1)
-        val sumY = IntArray(x2 - x1 + 1)
+        val count = IntArray(bagW)
+        val sumY = IntArray(bagW)
 
-        for (x in x1..x2 step step) {
-            var columnCount = 0
-            var columnSumY = 0
-            for (y in y1..y2 step step) {
-                if (isNotePixel(pixels[y * frameWidth + x])) {
-                    columnCount++
-                    columnSumY += y
+        for (y in 0 until bagH step step) {
+            val rowBase = (y1 + y) * stride + x1
+            val absY = y + y1
+            for (x in 0 until bagW step step) {
+                if (isNotePixel(pixels[rowBase + x])) {
+                    count[x]++
+                    sumY[x] += absY
                 }
-            }
-            if (columnCount > 0) {
-                count[x - x1] = columnCount
-                sumY[x - x1] = columnSumY
             }
         }
 
@@ -314,7 +342,7 @@ class PinionAriaDetector : MinigameAnalyzer {
 
         fun flush() {
             if (runStart < 0) return
-            val runWidth = (runEnd - runStart + 1) * step
+            val runWidth = runEnd - runStart + 1
             if (runWidth in minWidth..maxWidth && runCount > 0) {
                 notes += Note(
                     x = x1 + (runStart + runEnd) / 2,
@@ -344,7 +372,7 @@ class PinionAriaDetector : MinigameAnalyzer {
     }
 
     private fun isResonance(
-        pixels: IntArray,
+        frame: FramePixels,
         frameWidth: Int,
         frameHeight: Int,
         track: TrackGeometry,
@@ -358,18 +386,21 @@ class PinionAriaDetector : MinigameAnalyzer {
         val y2 = min(frameHeight - 1, (frameHeight * RESONANCE_Y_END_FRACTION).toInt())
         if (x1 > x2 || y1 > y2) return false
 
+        val pixels = frame.pixels
+        val stride = frame.stride
         var r = 0L
         var g = 0L
         var b = 0L
         var samples = 0L
         var y = y1
         while (y <= y2) {
+            val rowBase = y * stride
             var x = x1
             while (x <= x2) {
-                val color = pixels[y * frameWidth + x]
-                r += (color ushr 16) and 0xFF
-                g += (color ushr 8) and 0xFF
-                b += color and 0xFF
+                val color = pixels[rowBase + x]
+                r += redOf(color)
+                g += greenOf(color)
+                b += blueOf(color)
                 samples++
                 x += RESONANCE_SAMPLE_STEP
             }
@@ -384,37 +415,37 @@ class PinionAriaDetector : MinigameAnalyzer {
     }
 
     private fun isFishPixel(color: Int): Boolean {
-        val r = (color ushr 16) and 0xFF
-        val g = (color ushr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
         return r < 170 && g - r > 55 && b - r > 75 && g > 190 && b > 230
     }
 
     private fun isHighBluePixel(color: Int): Boolean {
-        val r = (color ushr 16) and 0xFF
-        val g = (color ushr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
         return b >= 215 && g >= 140 && r <= 220
     }
 
     private fun isBarBorderPixel(color: Int): Boolean {
-        val r = (color ushr 16) and 0xFF
-        val g = (color ushr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
         return r >= 175 && g >= 205 && b >= 235
     }
 
     private fun isRedBarPixel(color: Int): Boolean {
-        val r = (color ushr 16) and 0xFF
-        val g = (color ushr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
         return r > 180 && r - g > 55 && r - b > 50
     }
 
     private fun isNotePixel(color: Int): Boolean {
-        val r = (color ushr 16) and 0xFF
-        val g = (color ushr 8) and 0xFF
-        val b = color and 0xFF
+        val r = redOf(color)
+        val g = greenOf(color)
+        val b = blueOf(color)
         return b > 235 && g > 185 && r > 155 && b - r > 35 && b - g > 20
     }
 
