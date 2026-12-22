@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityManager
 import io.github.freew_w.fischdroid.Orchestrator
 import io.github.freew_w.fischdroid.automation.GestureSink
 import io.github.freew_w.fischdroid.config.Config
+import io.github.freew_w.fischdroid.detection.MinigameLayout
 import io.github.freew_w.fischdroid.floating.FloatingConfigHost
 import io.github.freew_w.fischdroid.overlay.OverlayHost
 
@@ -44,8 +45,6 @@ class TapService : AccessibilityService(), GestureSink {
          * 60 ms is ~3.6 frames at 60 Hz; the extra sink per release is cheap next to a dead hold.
          */
         private const val MIN_RELEASE_GAP_MS = 60L
-
-        private const val HUD_OFFSET_PX = 150f
 
         /**
          * Whether the system currently has this accessibility service enabled. Reads the system
@@ -178,7 +177,15 @@ class TapService : AccessibilityService(), GestureSink {
         val trackMidY = { Config.trackRegion.let { it.y + it.height / 2f } }
         val overlays = OverlayHost(
             service = this,
-            drawY = { trackMidY() - HUD_OFFSET_PX },
+            laneY = { frameHeightPx, halfHeightPx ->
+                val track = Config.trackRegion
+                MinigameLayout.hudLaneY(
+                    track.y,
+                    track.height,
+                    frameHeightPx,
+                    halfHeightPx,
+                )
+            },
             trackRight = { Config.trackRegion.let { (it.x + it.width).toFloat() } },
             trackCenterY = trackMidY,
             isRunning = { Orchestrator.isRunning },

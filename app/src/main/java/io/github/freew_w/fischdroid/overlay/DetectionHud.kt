@@ -28,13 +28,13 @@ import io.github.freew_w.fischdroid.ui.fullDisplayOverlayParams
  */
 class DetectionHud(
     private val service: AccessibilityService,
-    private val drawY: () -> Float,
+    private val laneY: (frameHeightPx: Int, halfHeightPx: Float) -> Float,
     private val trackRight: () -> Float,
     private val trackCenterY: () -> Float,
 ) : DetectionHudSink {
     private class HudView(
         context: Context,
-        private val drawY: () -> Float,
+        private val laneY: (frameHeightPx: Int, halfHeightPx: Float) -> Float,
         private val trackRight: () -> Float,
         private val trackCenterY: () -> Float,
     ) : View(context) {
@@ -48,9 +48,17 @@ class DetectionHud(
         private val fishHaloStroke = dp(2f)
         private val fishStroke = dp(2f)
         private val shakeStroke = dp(3f)
-        private val noteRadius = dp(7f)
+        private val noteTickHalf = dp(4f)
+        private val noteTickStroke = dp(2f)
         private val noteHaloStroke = dp(2f)
-        private val noteStroke = dp(2f)
+        private val haloPad = dp(2f)
+
+        /** Outer half-height of the tallest lane marker, used to keep the lane out of scan rows. */
+        private val markerHalfHeight = maxOf(
+            barHeight / 2f + haloPad,
+            fishRadius + fishHaloStroke * 1.5f,
+            noteTickHalf + noteTickStroke / 2f + noteHaloStroke,
+        )
 
         private val secondary = ContextCompat.getColor(context, R.color.md_secondary)
         private val onSecondary = ContextCompat.getColor(context, R.color.md_on_secondary)
@@ -96,19 +104,17 @@ class DetectionHud(
             strokeWidth = shakeStroke
             strokeCap = Paint.Cap.ROUND
         }
-        private val noteHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val noteTickHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = halo
             style = Paint.Style.STROKE
-            strokeWidth = noteHaloStroke
+            strokeWidth = noteTickStroke + 2f * noteHaloStroke
+            strokeCap = Paint.Cap.ROUND
         }
-        private val noteFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val noteTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = primary
-            style = Paint.Style.FILL
-        }
-        private val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = onPrimary
             style = Paint.Style.STROKE
-            strokeWidth = noteStroke
+            strokeWidth = noteTickStroke
+            strokeCap = Paint.Cap.ROUND
         }
         private val resonanceTextHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = halo
@@ -157,10 +163,9 @@ class DetectionHud(
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
-            // Shared horizontal baseline: every marker is centred vertically on the HUD line.
-            val centerY = drawY()
+            // Shared horizontal baseline: every marker is centred vertically on the HUD lane.
+            val centerY = laneY(height, markerHalfHeight)
             val barRadius = barHeight / 2f
-            val haloPad = dp(2f)
 
             if (resonance) {
                 val textWidth = resonanceTextPaint.measureText(resonanceText)
@@ -214,12 +219,14 @@ class DetectionHud(
                 canvas.drawCircle(it.x.toFloat(), centerY, fishRadius, fishPaint)
             }
 
+            // Notes are x-only ticks on the lane: drawing them at their real frame position would
+            // paint over the glyphs the detector is reading in the note band.
             notes.forEach { note ->
                 val x = note.x.toFloat()
-                val y = note.y.toFloat()
-                canvas.drawCircle(x, y, noteRadius + noteHaloStroke, noteHaloPaint)
-                canvas.drawCircle(x, y, noteRadius, noteFillPaint)
-                canvas.drawCircle(x, y, noteRadius, notePaint)
+                val top = centerY - noteTickHalf
+                val bottom = centerY + noteTickHalf
+                canvas.drawLine(x, top, x, bottom, noteTickHaloPaint)
+                canvas.drawLine(x, top, x, bottom, noteTickPaint)
             }
 
             shake?.let {
@@ -249,7 +256,7 @@ class DetectionHud(
     fun show() {
         if (hudView != null) return
 
-        val view = HudView(service, drawY, trackRight, trackCenterY).apply {
+        val view = HudView(service, laneY, trackRight, trackCenterY).apply {
             isClickable = false
             isFocusable = false
         }

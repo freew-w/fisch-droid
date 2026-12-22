@@ -92,9 +92,10 @@ fixed-width edge pairing.
   array; note and resonance bands are read straight from `FramePixels` with its row stride.
 - Resonance: mean of the bottom band (`10-90%` x, `86-97%` y, below the track) has `avgB > 95`,
   `avgR > 50`, `avgB - avgR > 20` and `avgB > avgG`.
-- The HUD draws notes as filled primary dots with `on-primary` outlines at their real frame
-  coordinates and puts the `RESONANCE` label just right of the track, vertically centred on it,
-  when the state is detected.
+- The note-band fractions and the HUD lane live in `MinigameLayout`, shared with the overlay. The
+  HUD draws notes as x-only ticks on its lane above the track, never at their real band position,
+  so the captured overlay cannot paint over the glyphs the detector reads. It puts the `RESONANCE`
+  label just right of the track, vertically centred on it, when the state is detected.
 
 ## `RuinousOathDetector` (stateful, special rod)
 

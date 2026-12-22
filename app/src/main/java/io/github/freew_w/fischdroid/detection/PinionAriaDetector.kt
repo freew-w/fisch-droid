@@ -24,9 +24,6 @@ class PinionAriaDetector : MinigameAnalyzer {
         const val BAR_SCAN_MARGIN = 5
         const val BAR_TOP_INSET = 3
         const val BAR_BOTTOM_INSET = 6
-        const val NOTE_BAND_TOP_FRACTION = 0.70f
-        const val NOTE_BAND_BOTTOM_FRACTION = 0.075f
-        const val NOTE_BAND_BOTTOM_FRACTION_RESONANCE = 0.16f
         const val NOTE_MAX_GROUPS = 4
         const val RESONANCE_X_START_FRACTION = 0.10f
         const val RESONANCE_X_END_FRACTION = 0.90f
@@ -52,7 +49,7 @@ class PinionAriaDetector : MinigameAnalyzer {
         val height = frame.height
         val roiX0 = max(0, track.x - BAR_SCAN_MARGIN)
         val roiX1 = min(width - 1, track.x + track.width - 1 + BAR_SCAN_MARGIN)
-        val roiY0 = max(0, track.y - max(2, track.height / 8))
+        val roiY0 = max(0, track.y - MinigameLayout.fishHeadroom(track.height))
         val roiY1 = min(height - 1, track.y + track.height - 1)
         val roiW = roiX1 - roiX0 + 1
         val roiH = roiY1 - roiY0 + 1
@@ -168,7 +165,7 @@ class PinionAriaDetector : MinigameAnalyzer {
     ): Fish? {
         val x1 = max(roiX0, track.x)
         val x2 = min(roiX0 + roiW - 1, track.x + track.width - 1)
-        val y1 = max(roiY0, track.y - max(2, track.height / 8))
+        val y1 = max(roiY0, track.y - MinigameLayout.fishHeadroom(track.height))
         val y2 = min(roiY0 + roiH - 1, track.y + track.height - 1)
         val rows = y2 - y1 + 1
         if (x1 > x2 || rows < 4) return null
@@ -288,21 +285,11 @@ class PinionAriaDetector : MinigameAnalyzer {
         // whole screen makes the macro chase notes before it should and abandon the fish. In
         // Resonance the fish follows the bar, so progress is no longer a reason to wait: scan
         // from the top and take every note as soon as it appears.
-        val y1 = if (resonance) {
-            0
-        } else {
-            max(0, track.y - (frameHeight * NOTE_BAND_TOP_FRACTION).toInt())
-        }
+        val y1 = MinigameLayout.noteBandTopY(track.y, frameHeight, resonance)
         // The bird and its decorative notes sit just above the track. In Resonance those notes are
         // static and never fall, so the band ends higher and excludes them; outside Resonance the
         // lower edge is kept close to the track for maximum lead time.
-        val bottomFraction = if (resonance) {
-            NOTE_BAND_BOTTOM_FRACTION_RESONANCE
-        } else {
-            NOTE_BAND_BOTTOM_FRACTION
-        }
-        val rawY2 = track.y - (frameHeight * bottomFraction).toInt()
-        val y2 = min(frameHeight - 1, rawY2)
+        val y2 = MinigameLayout.noteBandBottomY(track.y, frameHeight, resonance)
         if (x1 > x2 || y1 > y2) return emptyList()
 
         val bagW = x2 - x1 + 1

@@ -50,8 +50,11 @@ down. That failure is invisible here, so the gap is the only defence — always 
 
 ## Overlay placement
 
-The HUD's Y is `trackRegion.y + trackRegion.height / 2 - 150 px` (`HUD_OFFSET_PX`) in
-`TapService`. `OverlayHost` owns both overlays with one `show()`/`hide()` lifecycle;
+The HUD's Y comes from `MinigameLayout.hudLaneY`: the midpoint of the unscanned gutter between the
+note band's lower edge and the fish headroom above the track, clamped so the markers fit. Fish, bar
+and notes (drawn as x-only ticks) all sit on that lane, never in a detector's scan rows, because
+MediaProjection captures the overlay into the frames the detectors read. `OverlayHost` owns both
+overlays with one `show()`/`hide()` lifecycle;
 `DetectionHud` implements `DetectionHudSink`, coalesces identical updates (shake button plus
 blocked flag) and posts view mutations to the main thread; `FloatingControls` takes
 `isRunning`/`onToggle` callbacks. Both use `TYPE_ACCESSIBILITY_OVERLAY`; there is no

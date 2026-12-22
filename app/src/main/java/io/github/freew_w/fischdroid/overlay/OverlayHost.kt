@@ -9,7 +9,7 @@ import io.github.freew_w.fischdroid.automation.DetectionHudSink
  */
 class OverlayHost(
     service: AccessibilityService,
-    drawY: () -> Float,
+    laneY: (frameHeightPx: Int, halfHeightPx: Float) -> Float,
     trackRight: () -> Float,
     trackCenterY: () -> Float,
     isRunning: () -> Boolean,
@@ -17,7 +17,7 @@ class OverlayHost(
     canStart: () -> Boolean = { true },
     private val hudVisible: () -> Boolean = { true },
 ) {
-    private val detectionHud = DetectionHud(service, drawY, trackRight, trackCenterY)
+    private val detectionHud = DetectionHud(service, laneY, trackRight, trackCenterY)
     private val controls = FloatingControls(service, isRunning, onToggle, canStart)
 
     private var shown = false
