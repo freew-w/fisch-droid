@@ -10,18 +10,35 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import io.github.freew_w.fischdroid.services.ScreenCaptureService
 import io.github.freew_w.fischdroid.services.TapService
 import io.github.freew_w.fischdroid.ui.padBySystemBars
+import io.github.freew_w.fischdroid.update.ApkUpdate
+import io.github.freew_w.fischdroid.update.GitHubRelease
+import io.github.freew_w.fischdroid.update.LatestRelease
+import io.github.freew_w.fischdroid.update.UpdateException
+import io.github.freew_w.fischdroid.update.VersionName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     /** Setup stages shown by the hero card, in the order the user has to satisfy them. */
@@ -37,6 +54,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Re-renders the hero whenever the capture service starts or stops. */
     private val captureStateListener: (Boolean) -> Unit = { renderStatus() }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var updateCheckInFlight = false
+    private var pendingRelease: LatestRelease? = null
+    private var downloadDialog: AlertDialog? = null
 
     private val startMediaProjection = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -63,6 +85,11 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<MaterialToolbar>(R.id.toolbar).setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_check_updates -> {
+                    checkForUpdates(manual = true)
+                    true
+                }
+
                 R.id.action_github -> {
                     startActivity(
                         Intent(
@@ -96,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         renderStatus()
+        if (savedInstanceState == null) checkForUpdates(manual = false)
     }
 
     override fun onStart() {
@@ -112,6 +140,19 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // Picks up an accessibility toggle the user just made in system settings.
         renderStatus()
+        pendingRelease?.let { release ->
+            if (packageManager.canRequestPackageInstalls()) {
+                pendingRelease = null
+                startUpdate(release)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        downloadDialog?.dismiss()
+        downloadDialog = null
+        super.onDestroy()
     }
 
     /**
@@ -229,5 +270,100 @@ class MainActivity : AppCompatActivity() {
     private fun showAccessibilityRequired() {
         Toast.makeText(this, R.string.capture_requires_accessibility, Toast.LENGTH_LONG).show()
         renderStatus()
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        if (updateCheckInFlight) return
+        updateCheckInFlight = true
+        scope.launch {
+            val release = try {
+                GitHubRelease.fetchLatest()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateCheckInFlight = false
+                if (manual) toast(R.string.update_error_check)
+                return@launch
+            }
+            updateCheckInFlight = false
+            val current = currentVersionName()
+            if (release != null && VersionName.isNewer(release.versionName, current)) {
+                showUpdateAvailable(release, current)
+            } else if (manual) {
+                toast(if (release == null) R.string.update_error_check else R.string.update_up_to_date)
+            }
+        }
+    }
+
+    private fun showUpdateAvailable(release: LatestRelease, current: String) {
+        if (isFinishing || isDestroyed) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.update_available_title)
+            .setMessage(getString(R.string.update_available_message, release.versionName, current))
+            .setPositiveButton(R.string.update_now) { _, _ -> promptInstallPermission(release) }
+            .setNegativeButton(R.string.update_later, null)
+            .show()
+    }
+
+    private fun promptInstallPermission(release: LatestRelease) {
+        if (packageManager.canRequestPackageInstalls()) {
+            startUpdate(release)
+            return
+        }
+        pendingRelease = release
+        toast(R.string.update_allow_install)
+        startActivity(
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+        )
+    }
+
+    private fun startUpdate(release: LatestRelease) {
+        val progress = LinearProgressIndicator(this).apply {
+            isIndeterminate = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val container = FrameLayout(this).apply { addView(progress) }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.update_downloading)
+            .setView(container)
+            .setCancelable(false)
+            .show()
+        downloadDialog = dialog
+
+        scope.launch {
+            try {
+                val file = ApkUpdate.download(this@MainActivity, release) { percent ->
+                    runOnUiThread {
+                        progress.isIndeterminate = false
+                        progress.setProgressCompat(percent, true)
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    ApkUpdate.verify(this@MainActivity, file, release.apkSha256)
+                }
+                ApkUpdate.install(this@MainActivity, file)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UpdateException) {
+                toast(e.messageRes)
+            } catch (e: Exception) {
+                toast(R.string.update_error_download)
+            } finally {
+                if (downloadDialog === dialog) downloadDialog = null
+                dialog.dismiss()
+            }
+        }
+    }
+
+    private fun currentVersionName(): String {
+        @Suppress("DEPRECATION")
+        return packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+    }
+
+    private fun toast(messageRes: Int) {
+        Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show()
     }
 }

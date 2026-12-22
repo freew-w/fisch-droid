@@ -4,6 +4,19 @@
 exists at the repo root; without it the build stays unsigned and debug builds are unaffected.
 Versioning lives in `app/build.gradle.kts` (`versionCode`/`versionName`).
 
+## Auto-update
+
+The app checks GitHub's latest release on launch and offers a one-tap update: it downloads the
+release APK, verifies the published SHA-256 digest, the package name, a higher `versionCode` and
+that the signing certificate matches the installed app, then hands it to the system installer
+(`update/` package). Consequences for releasing:
+
+- Bump `versionCode` on every release — the check compares the release tag's `versionName`
+  (`v1.5.0` > `1.4`), but the installed APK's `versionCode` is the final gate.
+- Users must have installed an APK signed with the same release key, or the signature check
+  refuses the update.
+- Prerelease tags (`-beta` etc.) are never offered.
+
 ## R8
 
 R8 keep rules go in `app/src/main/keepRules/*.keep` (AGP 9 location), not `proguard-rules.pro`.
